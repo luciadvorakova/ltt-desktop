@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=360, initial-scale=1.0" />
+<title>LTT Desktop — UI Reference</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  .popup-body {
+    background: #07070f;
+    padding: 10px;
+    font-family: system-ui, -apple-system, sans-serif;
+    color: white;
+    display: inline-block;
+  }
+  .ltt-card {
+    background: linear-gradient(145deg, #1e1850 0%, #0e1830 100%);
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 12px 48px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06), inset 0 1px 0 rgba(255,255,255,0.1);
+    overflow: visible;
+    position: relative;
+    width: 300px;
+  }
+
+  /* ── HEADER (STATE 11) ── */
+  /* View title left, avatar + hamburger right */
+  .ltt-avatar {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 600; color: rgba(255,255,255,0.7);
+    flex-shrink: 0; cursor: pointer; position: relative;
+  }
+  .notif-badge {
+    position: absolute; top: -3px; right: -3px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #e05252; border: 2px solid #0e1830;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 7px; font-weight: 700; color: white;
+  }
+  .add-task-btn {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; color: rgba(255,255,255,0.7); line-height: 1; cursor: pointer;
+  }
+
+  /* ── ENTRY (STATE 11 layout) ── */
+  /* Two-column: [play btn + body] [time + dots] */
+  .entry {
+    padding: 9px 14px; border-top: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: flex-start; gap: 8px; cursor: grab;
+  }
+  .entry.running { background: rgba(80,180,100,0.07); }
+  .entry-play-btn {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; margin-top: 2px;
+  }
+  .entry-play-btn.running { background: rgba(80,180,100,0.3); border-color: rgba(80,180,100,0.6); }
+  .play-icon { width:0; height:0; border-style:solid; border-width:4px 0 4px 7px; border-color:transparent transparent transparent rgba(255,255,255,0.75); margin-left:2px; }
+  .pause-icon { display:flex; gap:2px; }
+  .pause-bar { width:2px; height:8px; background:#7fd89a; border-radius:1px; }
+  .pulse-dot { width:6px; height:6px; border-radius:50%; background:#7fd89a; flex-shrink:0; animation:ltt-pulse 1.5s ease-in-out infinite; }
+  @keyframes ltt-pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.8)} }
+  .entry-body { flex:1; min-width:0; }
+  .entry-badges { display:flex; gap:4px; margin-bottom:4px; flex-wrap:wrap; align-items:center; }
+  /* ── GROUPED JIRA CARD ── */
+  .jgroup { border-top:1px solid rgba(255,255,255,0.08); }
+  .jgroup-header { padding:10px 14px; display:flex; align-items:center; gap:10px; cursor:grab; }
+  .jgroup-chevron { background:none; border:none; color:rgba(255,255,255,0.4); cursor:pointer; padding:0; display:flex; align-items:center; font-size:12px; flex-shrink:0; }
+  .jgroup-body { flex:1; min-width:0; }
+  .jgroup-name { font-size:12px; font-weight:600; color:rgba(255,255,255,0.9); }
+  .jgroup-total { font-size:12px; font-weight:600; color:rgba(255,255,255,0.55); font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .jentry { padding:8px 14px 8px 38px; display:flex; align-items:center; gap:9px; border-top:1px solid rgba(255,255,255,0.05); cursor:grab; }
+  .jentry.running { background:rgba(80,180,100,0.06); }
+  .jentry-desc { flex:1; min-width:0; font-size:11px; color:rgba(255,255,255,0.82); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .jentry-desc.running { color:#7fd89a; }
+  .jentry-time { font-size:11px; font-weight:600; color:rgba(255,255,255,0.5); font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .jentry-time.running { color:#7fd89a; }
+  .jentry-dots { font-size:11px; color:rgba(255,255,255,0.25); cursor:pointer; letter-spacing:1px; flex-shrink:0; }
+  .b-client { font-size:9px; font-weight:700; padding:2px 7px; border-radius:99px; }
+  .b-jira { font-size:9px; font-weight:500; color:rgba(255,255,255,0.25); letter-spacing:0.02em; }
+  .b-meeting { font-size:9px; font-weight:700; padding:2px 7px; border-radius:99px; background:transparent; border:1px solid rgba(130,160,255,0.5); color:rgba(150,175,255,0.9); letter-spacing:0.02em; }
+  .btn-join { font-size:9px; font-weight:600; padding:3px 9px; border-radius:99px; background:transparent; border:1px solid rgba(130,160,255,0.55); color:rgba(150,175,255,0.95); cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+  .entry-name { font-size:12px; font-weight:600; color:rgba(255,255,255,0.9); margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .entry-name.running { color:#7fd89a; }
+  .entry-desc { font-size:10px; color:rgba(255,255,255,0.36); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .entry-right { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0; }
+  .entry-time { font-size:11px; font-weight:600; color:rgba(255,255,255,0.55); font-variant-numeric:tabular-nums; }
+  .entry-time.running { color:#7fd89a; }
+  .entry-dots { font-size:13px; color:rgba(255,255,255,0.2); padding:0 2px; cursor:pointer; }
+
+  /* pills (used in history etc) */
+  .pill { font-size:9px; font-weight:700; padding:2px 6px; border-radius:99px; white-space:nowrap; }
+  .pill-key { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.15); color:rgba(255,255,255,0.5); }
+  .pill-client { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); color:rgba(255,255,255,0.32); }
+  .pill-sent { background:rgba(80,180,100,0.15); border:1px solid rgba(80,180,100,0.28); color:#7fd89a; }
+
+  /* ── SUB-TABS (Today/Tomorrow/Later) ── */
+  .sub-tab { font-size:10px; padding:11px 14px; color:rgba(255,255,255,0.35); border:none; background:none; font-family:inherit; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .sub-tab.active { color:white; font-weight:600; border-bottom-color:rgba(255,255,255,0.55); }
+
+  /* ── FOOTER ── */
+  .footer { display:flex; align-items:center; justify-content:space-between; padding:9px 14px; border-top:1px solid rgba(255,255,255,0.1); }
+  .footer-label { font-size:9px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:rgba(255,255,255,0.32); }
+  .footer-right { display:flex; gap:5px; align-items:center; }
+  .btn-jira { font-size:9px; padding:3px 7px; border-radius:99px; background:rgba(80,180,100,0.28); border:1px solid rgba(80,180,100,0.45); color:#7fd89a; cursor:pointer; font-family:inherit; font-weight:600; }
+  .btn-standup { font-size:9px; padding:3px 7px; border-radius:99px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.13); color:rgba(255,255,255,0.5); cursor:pointer; font-family:inherit; font-weight:600; }
+  .footer-time { font-size:13px; font-weight:700; color:white; font-variant-numeric:tabular-nums; }
+
+  /* ── HISTORY ── */
+  .history-day-header { display:flex; align-items:center; justify-content:space-between; padding:8px 14px 6px; border-bottom:1px solid rgba(255,255,255,0.06); }
+  .history-day-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(255,255,255,0.3); text-transform:uppercase; }
+  .history-day-actions { display:flex; gap:5px; align-items:center; }
+  .history-day-total { font-size:10px; font-weight:700; color:rgba(255,255,255,0.55); }
+  .history-entry { padding:7px 14px; border-top:1px solid rgba(255,255,255,0.06); }
+  .history-entry-row1 { display:flex; align-items:center; gap:6px; margin-bottom:2px; }
+  .history-entry-row2 { font-size:9px; color:rgba(255,255,255,0.32); margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .history-entry-row3 { display:flex; gap:4px; }
+  .history-entry-name { font-size:11px; font-weight:600; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .history-entry-time { font-size:10px; font-weight:600; color:rgba(255,255,255,0.55); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .history-entry-dots { font-size:12px; color:rgba(255,255,255,0.2); cursor:pointer; }
+
+  /* ── WEEKLY ── */
+  .weekly-nav { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid rgba(255,255,255,0.08); }
+  .weekly-nav-btn { width:22px; height:22px; border-radius:50%; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.5); font-size:11px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .weekly-nav-label { font-size:11px; font-weight:500; color:rgba(255,255,255,0.75); }
+  .weekly-total { padding:10px 14px 6px; display:flex; align-items:baseline; justify-content:space-between; }
+  .weekly-total-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(255,255,255,0.28); text-transform:uppercase; }
+  .weekly-total-val { font-size:13px; font-weight:600; color:rgba(255,255,255,0.92); }
+  .weekly-days { padding:4px 14px 10px; display:flex; flex-direction:column; gap:6px; }
+  .weekly-day-row { display:flex; align-items:center; gap:8px; }
+  .weekly-day-label { font-size:9px; font-weight:500; color:rgba(255,255,255,0.35); width:22px; flex-shrink:0; }
+  .weekly-day-label.today { color:rgba(127,216,154,0.9); font-weight:700; }
+  .weekly-bar-track { flex:1; height:5px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden; }
+  .weekly-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,rgba(160,140,255,0.7),rgba(200,160,255,0.5)); }
+  .weekly-bar-fill.today { background:linear-gradient(90deg,rgba(127,216,154,0.8),rgba(80,200,130,0.5)); }
+  .weekly-day-time { font-size:9px; color:rgba(255,255,255,0.35); width:32px; text-align:right; flex-shrink:0; }
+  .weekly-day-time.today { color:rgba(127,216,154,0.8); font-weight:600; }
+  .weekly-history-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(255,255,255,0.28); text-transform:uppercase; padding:0 14px 6px; }
+  .weekly-weeks { padding:0 14px 12px; display:flex; flex-direction:column; gap:8px; }
+  .weekly-week-row { display:flex; align-items:center; gap:8px; }
+  .weekly-week-label { font-size:9px; color:rgba(255,255,255,0.3); width:72px; flex-shrink:0; }
+  .weekly-week-track { flex:1; height:5px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden; }
+  .weekly-week-fill { height:100%; border-radius:99px; background:rgba(160,140,255,0.35); }
+  .weekly-week-time { font-size:9px; color:rgba(255,255,255,0.3); width:32px; text-align:right; flex-shrink:0; }
+
+  /* ── SEND TO JIRA ── */
+  .bulk-back-row { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid rgba(255,255,255,0.08); }
+  .bulk-back-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(255,255,255,0.28); text-transform:uppercase; }
+  .bulk-header-count { font-size:10px; color:rgba(120,210,160,0.85); font-weight:600; }
+  .bulk-section-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(255,255,255,0.28); text-transform:uppercase; padding:8px 14px 4px; }
+  .bulk-entry-row { padding:8px 14px; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:5px; }
+  .bulk-entry-top { display:flex; align-items:center; gap:7px; }
+  .bulk-checkbox { width:16px; height:16px; border-radius:4px; border:1.5px solid rgba(255,255,255,0.25); background:rgba(255,255,255,0.06); flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .bulk-checkbox.checked { background:rgba(80,180,100,0.3); border-color:rgba(80,180,100,0.6); }
+  .bulk-checkbox.checked::after { content:'✓'; font-size:9px; color:#7fd89a; font-weight:700; }
+  .bulk-entry-name { font-size:12px; font-weight:600; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:rgba(255,255,255,0.9); }
+  .bulk-entry-time { font-size:11px; font-weight:600; color:rgba(255,255,255,0.55); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .bulk-footer { display:flex; align-items:center; justify-content:space-between; padding:9px 14px; border-top:1px solid rgba(255,255,255,0.1); }
+  .bulk-footer-count { font-size:9px; font-weight:700; letter-spacing:0.06em; color:rgba(255,255,255,0.28); text-transform:uppercase; }
+
+  /* ── SETTINGS ── */
+  .settings-section-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(255,255,255,0.22); text-transform:uppercase; padding:10px 14px 3px; }
+  .settings-row { display:flex; align-items:center; gap:8px; padding:8px 14px; border-bottom:1px solid rgba(255,255,255,0.06); }
+  .settings-row-label { font-size:11px; font-weight:600; color:rgba(255,255,255,0.85); }
+  .settings-row-sub { font-size:9px; color:rgba(255,255,255,0.32); margin-top:1px; }
+  .settings-connected { font-size:9px; color:#7fd89a; margin-top:1px; }
+  .settings-connect-btn { font-size:9px; padding:3px 8px; border-radius:99px; background:rgba(80,180,100,0.2); border:1px solid rgba(80,180,100,0.35); color:#7fd89a; cursor:pointer; font-family:inherit; font-weight:600; }
+  .settings-disconnect-btn { font-size:9px; padding:3px 8px; border-radius:99px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.13); color:rgba(255,255,255,0.45); cursor:pointer; font-family:inherit; }
+  .settings-input { flex:1; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); border-radius:99px; padding:4px 10px; font-size:10px; color:white; font-family:inherit; outline:none; }
+  .settings-input::placeholder { color:rgba(255,255,255,0.25); }
+  .settings-save-btn { font-size:9px; padding:3px 8px; border-radius:99px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.18); color:rgba(255,255,255,0.6); cursor:pointer; font-family:inherit; font-weight:600; }
+  .settings-divider { border:none; border-top:1px solid rgba(255,255,255,0.08); margin:4px 0; }
+  .toggle-wrap { display:flex; align-items:center; gap:10px; padding:8px 14px; }
+  .toggle-text { flex:1; }
+  .toggle-title { font-size:11px; font-weight:600; color:rgba(255,255,255,0.85); margin-bottom:2px; }
+  .toggle-desc { font-size:9px; color:rgba(255,255,255,0.32); line-height:1.4; }
+  .toggle-switch { width:28px; height:16px; border-radius:99px; background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.18); position:relative; cursor:pointer; flex-shrink:0; }
+  .toggle-switch.on { background:rgba(80,180,100,0.5); border-color:rgba(80,180,100,0.6); }
+  .toggle-knob { width:10px; height:10px; border-radius:50%; background:rgba(255,255,255,0.5); position:absolute; top:2px; left:2px; }
+  .toggle-switch.on .toggle-knob { left:14px; background:white; }
+
+  /* ── STANDUP ── */
+  .standup-section { border-bottom:1px solid rgba(255,255,255,0.06); padding:9px 14px 10px; }
+  .standup-section-header { display:flex; align-items:center; gap:7px; margin-bottom:7px; }
+  .standup-section-icon { font-size:13px; }
+  .standup-section-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(255,255,255,0.28); text-transform:uppercase; flex:1; }
+  .standup-source { font-size:8px; color:rgba(255,255,255,0.18); font-weight:600; letter-spacing:0.04em; }
+  .standup-textarea { width:100%; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); border-radius:10px; color:rgba(255,255,255,0.82); font-family:inherit; font-size:11px; line-height:1.6; padding:8px 10px; resize:none; outline:none; }
+  .standup-textarea::placeholder { color:rgba(255,255,255,0.18); }
+  .standup-footer { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-top:1px solid rgba(255,255,255,0.08); }
+  .standup-channel { font-size:9px; color:rgba(255,255,255,0.22); font-weight:600; letter-spacing:0.03em; }
+  .btn-send-slack { font-size:9px; padding:3px 7px; border-radius:99px; background:rgba(60,120,255,0.28); border:1px solid rgba(60,120,255,0.45); color:rgba(120,170,255,0.9); cursor:pointer; font-family:inherit; font-weight:600; }
+
+
+  /* ── BOTTOM SHEET ── */
+  .bs-wrap { width:300px; background:linear-gradient(145deg,#1e1850 0%,#0e1830 100%); border-radius:20px; border:1px solid rgba(255,255,255,0.14); box-shadow:0 12px 48px rgba(0,0,0,0.7); overflow:hidden; position:relative; font-family:system-ui,-apple-system,sans-serif; }
+  .bs-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.35); border-radius:20px; z-index:10; }
+  .bs-sheet { position:absolute; bottom:0; left:0; right:0; background:linear-gradient(145deg,#1e1850 0%,#0e1830 100%); border-radius:16px 16px 0 0; border-top:1px solid rgba(255,255,255,0.14); z-index:11; }
+  .bs-handle { width:32px; height:3px; background:rgba(255,255,255,0.2); border-radius:99px; margin:8px auto 4px; }
+  .bs-entry-title { font-size:10px; font-weight:700; color:rgba(255,255,255,0.5); padding:4px 16px 8px; border-bottom:1px solid rgba(255,255,255,0.08); }
+  .bs-group { padding:4px 0; }
+  .bs-group+.bs-group { border-top:1px solid rgba(255,255,255,0.08); }
+  .bs-item { display:flex; align-items:center; gap:11px; padding:10px 16px; font-size:12px; color:rgba(255,255,255,0.75); cursor:pointer; }
+  .bs-icon { font-size:13px; color:rgba(255,255,255,0.3); width:18px; text-align:center; flex-shrink:0; }
+  .bs-item.danger { color:rgba(220,100,100,0.88); }
+  .bs-item.danger .bs-icon { color:rgba(220,100,100,0.45); }
+  .bs-cancel { display:flex; align-items:center; justify-content:center; padding:12px 16px; font-size:12px; font-weight:600; color:rgba(255,255,255,0.4); border-top:1px solid rgba(255,255,255,0.08); cursor:pointer; }
+
+  /* ── THREE-DOT MENU ── */
+  .fm { background:linear-gradient(145deg,#1e1850,#0e1830); border:1px solid rgba(255,255,255,0.14); border-radius:12px; overflow:hidden; min-width:210px; box-shadow:0 8px 28px rgba(0,0,0,0.6); font-family:system-ui,-apple-system,sans-serif; }
+  .fm-group { padding:4px 0; }
+  .fm-group+.fm-group { border-top:1px solid rgba(255,255,255,0.08); }
+  .fm-item { display:flex; align-items:center; gap:9px; padding:7px 13px; font-size:11px; color:rgba(255,255,255,0.7); cursor:pointer; font-family:inherit; border:none; background:none; width:100%; text-align:left; }
+  .fm-icon { font-size:12px; color:rgba(255,255,255,0.3); width:16px; text-align:center; flex-shrink:0; }
+  .fm-item.danger { color:rgba(220,100,100,0.88); }
+  .fm-item.danger .fm-icon { color:rgba(220,100,100,0.45); }
+
+  /* ── NOTIFICATION POPUP ── */
+  .notif-popup { width:280px; background:linear-gradient(145deg,#1e1850,#0e1830); border-radius:12px; overflow:hidden; border:1px solid rgba(255,255,255,0.12); font-family:system-ui,-apple-system,sans-serif; }
+  .notif-header { display:flex; align-items:center; gap:8px; padding:10px 12px 8px; border-bottom:1px solid rgba(255,255,255,0.08); }
+  .notif-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .notif-dot.purple { background:#a78bfa; }
+  .notif-dot.red { background:#f87171; animation:ltt-pulse 1.2s infinite; }
+  .notif-label { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:rgba(255,255,255,0.4); flex:1; }
+  .notif-close { font-size:14px; color:rgba(255,255,255,0.3); background:none; border:none; cursor:pointer; padding:0; }
+  .notif-body { padding:12px; }
+  .notif-name { font-size:13px; font-weight:600; color:rgba(255,255,255,0.9); margin-bottom:3px; }
+  .notif-desc { font-size:11px; color:rgba(255,255,255,0.45); margin-bottom:10px; }
+  .notif-divider { height:1px; background:rgba(255,255,255,0.07); margin-bottom:8px; }
+  .notif-time { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:rgba(255,255,255,0.25); }
+  .btn-start-tracking { width:100%; margin-top:10px; padding:7px; border-radius:8px; background:rgba(80,180,100,0.25); border:1px solid rgba(80,180,100,0.45); color:#7fd89a; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
+
+  /* ── HAMBURGER DROPDOWN ── */
+  .hdd { background:linear-gradient(145deg,#1e1850,#0e1830); border:1px solid rgba(255,255,255,0.14); border-radius:12px; overflow:hidden; min-width:155px; box-shadow:0 8px 28px rgba(0,0,0,0.7); font-family:system-ui,-apple-system,sans-serif; padding:4px 0; }
+  .hdd-item { display:flex; align-items:center; gap:10px; padding:7px 13px; font-size:11px; color:rgba(255,255,255,0.55); cursor:pointer; font-family:inherit; }
+  .hdd-item.active { color:white; font-weight:600; }
+  .hdd-icon { width:16px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .w1 { display:grid; grid-template-columns:1fr 1fr; gap:1.5px; width:7px; height:7px; }
+  .w1d { width:2.5px; height:2.5px; background:rgba(255,255,255,0.3); border-radius:0.5px; display:block; }
+  .hdd-item.active .w1d { background:rgba(255,255,255,0.7); }
+
+  /* ── JIRA SEARCH ── */
+  .jira-search-input { flex:1; background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.14); border-radius:99px; padding:7px 12px; font-size:11px; color:rgba(255,255,255,0.5); font-family:inherit; outline:none; }
+  .jira-search-input::placeholder { color:rgba(255,255,255,0.28); }
+  .jira-dd-item { display:flex; align-items:center; gap:8px; padding:6px 12px; cursor:pointer; }
+  .jira-dd-key { font-size:8px; font-weight:700; padding:2px 5px; border-radius:99px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.15); color:rgba(255,255,255,0.5); white-space:nowrap; }
+  .jira-dd-name { font-size:11px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:rgba(255,255,255,0.85); }
+  .jira-dd-unfav { font-size:11px; color:rgba(255,255,255,0.25); cursor:pointer; flex-shrink:0; padding:0 2px; }
+
+  /* ── PAGE LAYOUT ── */
+  body { background:#07070f; padding:24px; font-family:system-ui,-apple-system,sans-serif; }
+  .page-title { font-size:13px; font-weight:700; color:rgba(255,255,255,0.5); margin-bottom:4px; font-family:monospace; }
+  .page-sub { font-size:10px; color:rgba(255,255,255,0.2); margin-bottom:28px; font-family:monospace; }
+  .section { margin-bottom:48px; }
+  .section-title { font-size:11px; font-weight:700; color:rgba(255,255,255,0.35); font-family:monospace; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:16px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.08); }
+  .states-row { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
+  .state { display:flex; flex-direction:column; gap:6px; }
+  .state-label { font-size:9px; color:rgba(255,255,255,0.25); font-family:monospace; text-align:center; }
+  .notes { font-size:10px; color:rgba(255,255,255,0.3); font-family:monospace; line-height:1.8; margin-top:16px; }
+</style>
+</head>
+<body>
+
+<div class="page-title">LTT Desktop — UI Reference (v0.0.15)</div>
+<div class="page-sub">All states reflect the current implementation. Last updated: June 2026.</div>
+
+<!-- ============================================================
+     SECTION 1: TIMER TAB
+============================================================ -->
+<div class="section">
+  <div class="section-title">1. Timer Tab</div>
+  <div class="states-row">
+
+    <!-- 1.1 Default (Today) -->
+    <div class="state">
+      <div class="state-label">1.1 Today tab — default</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <!-- Header -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="ltt-avatar">LD</div>
+              <button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;">
+                <span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span>
+                <span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span>
+                <span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span>
+              </button>
+            </div>
+          </div>
+          <!-- Sub-tabs + add -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;">
+              <button class="sub-tab active">Today</button>
+              <button class="sub-tab">Tomorrow</button>
+              <button class="sub-tab">Later</button>
+            </div>
+            <button class="add-task-btn">+</button>
+          </div>
+          <!-- Running entry -->
+          <div class="entry running">
+            <button class="entry-play-btn running"><div class="pause-icon"><div class="pause-bar"></div><div class="pause-bar"></div></div></button>
+            <div class="entry-body">
+              <div class="entry-badges">
+                <div class="pulse-dot"></div>
+                <span class="b-client" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);">MIJ</span>
+                <span class="b-jira">DSM-93</span>
+              </div>
+              <div class="entry-name running">MIJ Jun 26</div>
+              <div class="entry-desc">B2B email redesign</div>
+            </div>
+            <div class="entry-right">
+              <span class="entry-time running">03:12:44</span>
+              <span class="entry-dots">···</span>
+            </div>
+          </div>
+          <!-- Normal entry -->
+          <div class="entry">
+            <button class="entry-play-btn"><div class="play-icon"></div></button>
+            <div class="entry-body">
+              <div class="entry-badges"><span class="b-jira">AIP25-10</span></div>
+              <div class="entry-name">Internal Meetings</div>
+              <div class="entry-desc">PM meeting recap</div>
+            </div>
+            <div class="entry-right">
+              <span class="entry-time">00:45:12</span>
+              <span class="entry-dots">···</span>
+            </div>
+          </div>
+          <!-- Meeting entry WITH Google Meet link -->
+          <div class="entry">
+            <button class="entry-play-btn"><div class="play-icon"></div></button>
+            <div class="entry-body">
+              <div class="entry-badges"><button class="btn-join">▶ Join meeting · 3:45 PM</button></div>
+              <div class="entry-name">Design Review</div>
+              <div class="entry-desc">Weekly sync with design team</div>
+            </div>
+            <div class="entry-right">
+              <span class="entry-time">00:00:00</span>
+              <span class="entry-dots">···</span>
+            </div>
+          </div>
+          <!-- Meeting entry WITHOUT Google Meet link -->
+          <div class="entry">
+            <button class="entry-play-btn"><div class="play-icon"></div></button>
+            <div class="entry-body">
+              <div class="entry-badges"><span class="b-meeting">Meeting</span></div>
+              <div class="entry-name">Coffee with Sarah</div>
+              <div class="entry-desc">Informal catch-up</div>
+            </div>
+            <div class="entry-right">
+              <span class="entry-time">00:00:00</span>
+              <span class="entry-dots">···</span>
+            </div>
+          </div>
+          <!-- Entry no time yet -->
+          <div class="entry" style="padding-bottom:10px;">
+            <button class="entry-play-btn"><div class="play-icon"></div></button>
+            <div class="entry-body">
+              <div class="entry-badges">
+                <span class="b-client" style="background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.3);color:rgba(110,231,183,0.9);">Krekry</span>
+                <span class="b-jira">DSM-100</span>
+              </div>
+              <div class="entry-name">Krekry Jun 26</div>
+              <div class="entry-desc">Browse abandonment flow</div>
+            </div>
+            <div class="entry-right">
+              <span class="entry-time">00:32:00</span>
+              <span class="entry-dots">···</span>
+            </div>
+          </div>
+          <div class="footer">
+            <span class="footer-label">Total today</span>
+            <div class="footer-right"><button class="btn-jira">↑ Jira</button><button class="btn-standup">Standup</button><span class="footer-time">4h 24m</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1.2 Tomorrow tab -->
+    <div class="state">
+      <div class="state-label">1.2 Tomorrow tab</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;"><button class="sub-tab">Today</button><button class="sub-tab active">Tomorrow</button><button class="sub-tab">Later</button></div>
+            <button class="add-task-btn">+</button>
+          </div>
+          <!-- Tomorrow entries: no play btn, no time -->
+          <div class="entry">
+            <div class="entry-body">
+              <div class="entry-badges"><span class="b-client" style="background:rgba(167,139,250,0.2);border:1px solid rgba(167,139,250,0.35);color:rgba(196,181,253,0.9);">Tadeáš</span><span class="b-jira">DSM-107</span></div>
+              <div class="entry-name">Tadeáš Jun 27</div>
+              <div class="entry-desc">Q3 brief planning</div>
+            </div>
+            <div class="entry-right"><span class="entry-dots">···</span></div>
+          </div>
+          <div class="entry" style="padding-bottom:10px;">
+            <div class="entry-body">
+              <div class="entry-badges"><span class="b-client" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);">MIJ</span></div>
+              <div class="entry-name">MIJ weekly review</div>
+              <div class="entry-desc">Review last week's tasks</div>
+            </div>
+            <div class="entry-right"><span class="entry-dots">···</span></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- 1.3 Later tab -->
+    <div class="state">
+      <div class="state-label">1.3 Later tab (backlog)</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;"><button class="sub-tab">Today</button><button class="sub-tab">Tomorrow</button><button class="sub-tab active">Later</button></div>
+            <button class="add-task-btn">+</button>
+          </div>
+          <div class="entry">
+            <div class="entry-body">
+              <div class="entry-badges"><span class="b-client" style="background:rgba(251,146,60,0.15);border:1px solid rgba(251,146,60,0.3);color:rgba(253,186,116,0.9);">Internal</span></div>
+              <div class="entry-name">Brand refresh research</div>
+              <div class="entry-desc">Competitor analysis</div>
+            </div>
+            <div class="entry-right"><span class="entry-dots">···</span></div>
+          </div>
+          <div class="entry" style="padding-bottom:10px;">
+            <div class="entry-body">
+              <div class="entry-badges"><span class="b-jira">DSM-105</span></div>
+              <div class="entry-name">Q3 planning doc</div>
+              <div class="entry-desc">Draft OKRs for all clients</div>
+            </div>
+            <div class="entry-right"><span class="entry-dots">···</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1.4 Add panel open -->
+    <div class="state">
+      <div class="state-label">1.4 Add panel — Jira task</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <!-- Mode tabs row with × inline -->
+          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;padding-left:14px;">
+              <button class="sub-tab active" style="padding:11px 12px;">Jira task</button>
+              <button class="sub-tab" style="padding:11px 12px;">Manual</button>
+              <button class="sub-tab" style="padding:11px 12px;">Recent</button>
+            </div>
+            <button style="font-size:14px;color:rgba(255,255,255,0.4);background:none;border:none;cursor:pointer;padding:0 14px;">×</button>
+          </div>
+          <!-- Search -->
+          <div style="padding:10px 14px 8px;">
+            <input class="jira-search-input" style="width:100%;" placeholder="Search Jira issues..." />
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.06);"></div>
+          <!-- Favourites -->
+          <div style="padding:6px 0 0;">
+            <div style="font-size:9px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.22);text-transform:uppercase;padding:0 14px 4px;">★ Favourites</div>
+            <div class="jira-dd-item"><span class="jira-dd-key">DSM-107</span><span class="jira-dd-name">Tadeáš Jun 26</span><span class="jira-dd-unfav">★</span></div>
+            <div class="jira-dd-item"><span class="jira-dd-key">DSM-100</span><span class="jira-dd-name">Krekry Jun 26</span><span class="jira-dd-unfav">★</span></div>
+            <div class="jira-dd-item"><span class="jira-dd-key">AIP25-10</span><span class="jira-dd-name">Internal Meetings</span><span class="jira-dd-unfav">★</span></div>
+          </div>
+          <div style="border-top:1px solid rgba(255,255,255,0.06);padding:6px 0 8px;margin-top:4px;">
+            <div style="font-size:9px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.22);text-transform:uppercase;padding:0 14px 4px;">Recently used</div>
+            <div class="jira-dd-item"><span class="jira-dd-key">DSM-102</span><span class="jira-dd-name">MIJ Jun 26</span></div>
+            <div class="jira-dd-item"><span class="jira-dd-key">DSM-104</span><span class="jira-dd-name">Kintsugi Jun 26</span></div>
+          </div>
+          <div class="footer">
+            <span class="footer-label">Total today</span>
+            <div class="footer-right"><button class="btn-jira">↑ Jira</button><button class="btn-standup">Standup</button><span class="footer-time">4h 24m</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1.5 Add panel Manual -->
+    <div class="state">
+      <div class="state-label">1.5 Add panel — Manual</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;padding-left:14px;">
+              <button class="sub-tab" style="padding:11px 12px;">Jira task</button>
+              <button class="sub-tab active" style="padding:11px 12px;">Manual</button>
+              <button class="sub-tab" style="padding:11px 12px;">Recent</button>
+            </div>
+            <button style="font-size:14px;color:rgba(255,255,255,0.4);background:none;border:none;cursor:pointer;padding:0 14px;">×</button>
+          </div>
+          <div style="padding:10px 14px;">
+            <div style="display:flex;gap:6px;">
+              <input style="flex:1;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.14);border-radius:99px;padding:7px 12px;font-size:11px;color:rgba(255,255,255,0.85);font-family:inherit;outline:none;" placeholder="Task name…" />
+              <button style="font-size:10px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,0.13);border:1px solid rgba(255,255,255,0.2);color:white;cursor:pointer;font-family:inherit;">Add</button>
+            </div>
+          </div>
+          <div class="footer">
+            <span class="footer-label">Total today</span>
+            <div class="footer-right"><button class="btn-jira">↑ Jira</button><button class="btn-standup">Standup</button><span class="footer-time">4h 24m</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1.6 Add panel Recent -->
+    <div class="state">
+      <div class="state-label">1.6 Add panel — Recent</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;padding-left:14px;">
+              <button class="sub-tab" style="padding:11px 12px;">Jira task</button>
+              <button class="sub-tab" style="padding:11px 12px;">Manual</button>
+              <button class="sub-tab active" style="padding:11px 12px;">Recent</button>
+            </div>
+            <button style="font-size:14px;color:rgba(255,255,255,0.4);background:none;border:none;cursor:pointer;padding:0 14px;">×</button>
+          </div>
+          <!-- Recent entries with checkbox + badge + name + desc -->
+          <div style="padding:4px 0 4px;">
+            <div style="display:flex;align-items:flex-start;gap:10px;padding:8px 14px;">
+              <div class="bulk-checkbox checked" style="margin-top:14px;"></div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;">
+                  <span class="b-client" style="background:rgba(167,139,250,0.2);border:1px solid rgba(167,139,250,0.35);color:rgba(196,181,253,0.9);font-size:9px;font-weight:700;padding:2px 7px;border-radius:99px;">Tadeáš</span>
+                  <span class="b-jira">DSM-107</span>
+                </div>
+                <span style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.9);display:block;margin-bottom:2px;">Tadeáš Jun 26</span>
+                <span style="font-size:10px;color:rgba(255,255,255,0.36);">Sign-up form adjustments</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:10px;padding:8px 14px;border-top:1px solid rgba(255,255,255,0.06);">
+              <div class="bulk-checkbox" style="margin-top:14px;"></div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;">
+                  <span class="b-client" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);font-size:9px;font-weight:700;padding:2px 7px;border-radius:99px;">MIJ</span>
+                  <span class="b-jira">DSM-102</span>
+                </div>
+                <span style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.9);display:block;margin-bottom:2px;">MIJ Jun 26</span>
+                <span style="font-size:10px;color:rgba(255,255,255,0.36);">Monthly report + analysis</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:10px;padding:8px 14px;border-top:1px solid rgba(255,255,255,0.06);">
+              <div class="bulk-checkbox" style="margin-top:14px;"></div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;"><span class="b-jira">AIP25-10</span></div>
+                <span style="font-size:12px;font-weight:600;color:rgba(255,255,255,0.9);display:block;margin-bottom:2px;">Internal Meetings</span>
+                <span style="font-size:10px;color:rgba(255,255,255,0.36);">Kintsugi template sync</span>
+              </div>
+            </div>
+          </div>
+          <!-- Footer shows selected count + Add button when items checked -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 14px;border-top:1px solid rgba(255,255,255,0.1);">
+            <span style="font-size:9px;font-weight:700;letter-spacing:0.06em;color:rgba(255,255,255,0.32);text-transform:uppercase;">1 selected</span>
+            <button style="font-size:10px;padding:5px 14px;border-radius:99px;background:rgba(80,180,100,0.28);border:1px solid rgba(80,180,100,0.45);color:#7fd89a;font-family:inherit;cursor:pointer;font-weight:700;">Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end states-row -->
+
+  <div class="notes">
+    Header: view title (left, 11px 700) + avatar + bare hamburger (right, 3×14px bars, rgba(255,255,255,0.4), no border/bg)<br>
+    Sub-tabs (Today/Tomorrow/Later): padding 11px 14px, underline style, active = white 600 + 2px solid rgba(255,255,255,0.55) bottom border<br>
+    + button inline in sub-tabs row (right side). No separate label row.<br>
+    Entry layout: [play btn] [badges row → name → desc] [time + ···] — two-column flex<br>
+    Client badge: colored pill (20-color palette, assigned by first appearance). Jira key: plain dim text, no pill.<br>
+    Tomorrow/Later tabs: no play button, no time display, no footer.<br>
+    Add panel mode tabs (Jira task/Manual/Recent): same underline style as Today/Tomorrow/Later. × inline on right.<br>
+    Recent tab entries: colored client badge + plain jira key above entry name.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 1B: GROUPED JIRA CARDS
+============================================================ -->
+<div class="section">
+  <div class="section-title">1b. Grouped Jira Cards</div>
+  <div class="states-row">
+
+    <!-- 1b.1 Expanded group (multiple entries) -->
+    <div class="state">
+      <div class="state-label">1b.1 Multi-entry group — expanded</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div class="jgroup">
+            <div class="jgroup-header">
+              <button class="jgroup-chevron">▼</button>
+              <div class="jgroup-body">
+                <div class="entry-badges"><span class="b-client" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);">Kintsugi</span><span class="b-jira">DSM-113</span></div>
+                <div class="jgroup-name">Kintsugi Jul 26</div>
+              </div>
+              <span class="jgroup-total">04:18:22</span>
+            </div>
+            <div class="jentry running">
+              <button class="entry-play-btn running"><div class="pause-icon"><div class="pause-bar"></div><div class="pause-bar"></div></div></button>
+              <span class="jentry-desc running">EN basic flows - check</span>
+              <span class="jentry-time running">01:53:05</span>
+              <span class="jentry-dots">···</span>
+            </div>
+            <div class="jentry">
+              <button class="entry-play-btn"><div class="play-icon"></div></button>
+              <span class="jentry-desc">Replenishment flow review</span>
+              <span class="jentry-time">01:32:00</span>
+              <span class="jentry-dots">···</span>
+            </div>
+            <div class="jentry">
+              <button class="entry-play-btn"><div class="play-icon"></div></button>
+              <span class="jentry-desc">Review flows - final QA</span>
+              <span class="jentry-time">00:53:17</span>
+              <span class="jentry-dots">···</span>
+            </div>
+            <div class="jentry" style="align-items:flex-start;">
+              <button class="entry-play-btn"><div class="play-icon"></div></button>
+              <div style="flex:1;min-width:0;">
+                <div style="margin-bottom:3px;"><button class="btn-join">▶ Join meeting · 4:30 PM</button></div>
+                <div class="jentry-desc" style="flex:none;">Client sync call</div>
+              </div>
+              <span class="jentry-time">00:00:00</span>
+              <span class="jentry-dots">···</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1b.2 Collapsed group -->
+    <div class="state">
+      <div class="state-label">1b.2 Multi-entry group — collapsed</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div class="jgroup">
+            <div class="jgroup-header">
+              <button class="jgroup-chevron">▶</button>
+              <div class="jgroup-body">
+                <div class="entry-badges"><span class="b-client" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);">Kintsugi</span><span class="b-jira">DSM-113</span></div>
+                <div class="jgroup-name">Kintsugi Jul 26</div>
+              </div>
+              <span class="jgroup-total">04:18:22</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1b.3 Single-entry Jira task -->
+    <div class="state">
+      <div class="state-label">1b.3 Single-entry Jira task (no grouping)</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div class="entry">
+            <button class="entry-play-btn"><div class="play-icon"></div></button>
+            <div class="entry-body">
+              <div class="entry-badges"><span class="b-client" style="background:rgba(167,139,250,0.2);border:1px solid rgba(167,139,250,0.35);color:rgba(196,181,253,0.9);">Tadeáš</span><span class="b-jira">DSM-107</span></div>
+              <div class="entry-name">Tadeáš Jul 26</div>
+              <div class="entry-desc">Sign-up form adjustments</div>
+            </div>
+            <div class="entry-right">
+              <span class="entry-time">00:41:20</span>
+              <span class="entry-dots">···</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div class="notes">
+    Entries sharing the same Jira key are grouped into one card. Non-Jira entries (manual, meetings) stay as their own separate cards (unchanged).<br>
+    Group header: chevron (expand/collapse) · client badge · Jira key · Jira summary name · total time across all entries in the group.<br>
+    Entry rows (minimal): per-entry play/pause (same round button style as normal entries) · description · own time · own ··· menu. Indented under the header.<br>
+    Single-entry Jira tasks render as a normal entry card — no header, no chevron, no grouping (avoids a card that expands to reveal just one row).<br>
+    Default state: expanded. Collapse/expand state per Jira task is remembered for the rest of the day (resets at midnight).<br>
+    Drag-and-drop reorder works at the group-card level (whole group moves) and applies to single-entry cards too.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 2: HISTORY TAB
+============================================================ -->
+<div class="section">
+  <div class="section-title">2. History Tab</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">2.1 History</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);cursor:pointer;display:flex;align-items:center;gap:5px;"><span style="font-size:10px;color:rgba(255,255,255,0.4);">‹</span> History</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div class="history-day">
+            <div class="history-day-header">
+              <span class="history-day-label">Today — Jun 10</span>
+              <div class="history-day-actions"><button class="btn-jira">↑ Jira</button><span class="history-day-total">4h 24m</span></div>
+            </div>
+            <!-- New history entry layout: badges → name → desc -->
+            <div class="history-entry">
+              <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;">
+                <span class="b-client" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);font-size:9px;font-weight:700;padding:2px 7px;border-radius:99px;">MIJ</span>
+                <span class="b-jira">DSM-93</span>
+              </div>
+              <div class="history-entry-row1"><span class="history-entry-name">MIJ Jun 26</span><span class="pill pill-sent">✓ sent</span><span class="history-entry-time">03:12:44</span><span class="history-entry-dots">···</span></div>
+              <div class="history-entry-row2">B2B email redesign</div>
+            </div>
+            <div class="history-entry">
+              <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;">
+                <span class="b-jira">AIP25-10</span>
+              </div>
+              <div class="history-entry-row1"><span class="history-entry-name">Internal Meetings</span><span class="history-entry-time">00:45:12</span><span class="history-entry-dots">···</span></div>
+              <div class="history-entry-row2">PM meeting recap</div>
+            </div>
+          </div>
+          <div class="history-day">
+            <div class="history-day-header">
+              <span class="history-day-label">Yesterday — Jun 9</span>
+              <div class="history-day-actions"><button class="btn-jira">↑ Jira</button><span class="history-day-total">6h 10m</span></div>
+            </div>
+            <div class="history-entry" style="padding-bottom:4px;">
+              <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;">
+                <span class="b-client" style="background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.3);color:rgba(110,231,183,0.9);font-size:9px;font-weight:700;padding:2px 7px;border-radius:99px;">Krekry</span>
+                <span class="b-jira">DSM-100</span>
+              </div>
+              <div class="history-entry-row1"><span class="history-entry-name">Krekry Jun 26</span><span class="pill pill-sent">✓ sent</span><span class="history-entry-time">01:27:05</span><span class="history-entry-dots">···</span></div>
+              <div class="history-entry-row2">Browse abandonment flow</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Entry layout: badges row (colored client badge + plain jira key) → name + time + dots → description.<br>
+    Same badge style as Timer tab entries.<br>
+    Entries with ms=0 are excluded from History view.<br>
+    History view NOT yet updated in app — needs implementation (see code tasks).
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 3: WEEKLY TAB
+============================================================ -->
+<div class="section">
+  <div class="section-title">3. Weekly Tab</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">3.1 Weekly</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);cursor:pointer;display:flex;align-items:center;gap:5px;"><span style="font-size:10px;color:rgba(255,255,255,0.4);">‹</span> Weekly</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div class="weekly-nav">
+            <button class="weekly-nav-btn">‹</button>
+            <span class="weekly-nav-label">Jun 3 – Jun 9, 2026</span>
+            <button class="weekly-nav-btn">›</button>
+          </div>
+          <div class="weekly-total">
+            <span class="weekly-total-label">This week</span>
+            <span class="weekly-total-val">28h 14m</span>
+          </div>
+          <div class="weekly-days">
+            <div class="weekly-day-row"><span class="weekly-day-label">Mon</span><div class="weekly-bar-track"><div class="weekly-bar-fill" style="width:80%;"></div></div><span class="weekly-day-time">6:24</span></div>
+            <div class="weekly-day-row"><span class="weekly-day-label">Tue</span><div class="weekly-bar-track"><div class="weekly-bar-fill" style="width:60%;"></div></div><span class="weekly-day-time">4:48</span></div>
+            <div class="weekly-day-row"><span class="weekly-day-label today">Wed</span><div class="weekly-bar-track"><div class="weekly-bar-fill today" style="width:55%;"></div></div><span class="weekly-day-time today">4:24</span></div>
+            <div class="weekly-day-row"><span class="weekly-day-label">Thu</span><div class="weekly-bar-track"><div class="weekly-bar-fill" style="width:90%;"></div></div><span class="weekly-day-time">7:12</span></div>
+            <div class="weekly-day-row"><span class="weekly-day-label">Fri</span><div class="weekly-bar-track"><div class="weekly-bar-fill" style="width:70%;"></div></div><span class="weekly-day-time">5:36</span></div>
+          </div>
+          <div class="weekly-history-label">Previous weeks</div>
+          <div class="weekly-weeks">
+            <div class="weekly-week-row"><span class="weekly-week-label">May 27–Jun 2</span><div class="weekly-week-track"><div class="weekly-week-fill" style="width:75%;"></div></div><span class="weekly-week-time">30:15</span></div>
+            <div class="weekly-week-row"><span class="weekly-week-label">May 20–26</span><div class="weekly-week-track"><div class="weekly-week-fill" style="width:55%;"></div></div><span class="weekly-week-time">22:30</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 4: SEND TO JIRA
+============================================================ -->
+<div class="section">
+  <div class="section-title">4. Send to Jira</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">4.1 Send to Jira</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div class="bulk-back-row">
+            <span class="bulk-back-label">‹ Timer</span>
+            <span class="bulk-header-count">2 selected · 1h 6m</span>
+          </div>
+          <div class="bulk-section-label">Today</div>
+          <div class="bulk-entry-row" style="border-top:none;">
+            <div class="bulk-entry-top"><div class="bulk-checkbox checked"></div><span class="bulk-entry-name">Tadeáš Jun 26</span><span class="bulk-entry-time">00:28:24</span></div>
+            <div style="padding-left:23px;font-size:10px;color:rgba(255,255,255,0.35);margin-bottom:3px;">CA + CHA content adjustments</div>
+            <div style="display:flex;gap:5px;padding-left:23px;"><span class="pill pill-key" style="font-size:8px;">DSM-107</span><span style="font-size:8px;font-weight:600;padding:2px 6px;border-radius:99px;border:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.3);">10.06.2026</span></div>
+          </div>
+          <div class="bulk-entry-row">
+            <div class="bulk-entry-top"><div class="bulk-checkbox checked"></div><span class="bulk-entry-name">MIJ Jun 26</span><span class="bulk-entry-time">00:38:09</span></div>
+            <div style="padding-left:23px;font-size:10px;color:rgba(255,80,80,0.5);font-style:italic;margin-bottom:3px;">Add description...</div>
+            <div style="display:flex;gap:5px;padding-left:23px;"><span class="pill pill-key" style="font-size:8px;">DSM-93</span><span style="font-size:8px;font-weight:600;padding:2px 6px;border-radius:99px;border:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.3);">10.06.2026</span></div>
+          </div>
+          <div class="bulk-section-label">Older (unsent)</div>
+          <div class="bulk-entry-row" style="opacity:0.4;">
+            <div class="bulk-entry-top"><div class="bulk-checkbox"></div><span class="bulk-entry-name">Internal Meetings</span><span class="bulk-entry-time">00:26:00</span></div>
+            <div style="padding-left:23px;font-size:10px;color:rgba(255,255,255,0.35);margin-bottom:3px;">sync</div>
+            <div style="display:flex;gap:5px;padding-left:23px;"><span class="pill pill-key" style="font-size:8px;">AIP25-10</span><span style="font-size:8px;font-weight:600;padding:2px 6px;border-radius:99px;border:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.3);">28.05.2026</span></div>
+          </div>
+          <div class="bulk-footer">
+            <span class="bulk-footer-count">2 selected · 1h 6m</span>
+            <button class="btn-jira">↑ Send to Jira</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Main header stays visible (view title + avatar + hamburger).<br>
+    ‹ Timer back row replaces the sub-tabs row.<br>
+    Missing description highlighted in red-tinted italic text.<br>
+    Unchecked/older entries shown at reduced opacity.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 5: STANDUP
+============================================================ -->
+<div class="section">
+  <div class="section-title">5. Slack Standup</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">5.1 Standup</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div class="bulk-back-row">
+            <span class="bulk-back-label">‹ Timer</span>
+            <span style="font-size:9px;font-weight:600;color:rgba(255,255,255,0.28);letter-spacing:0.04em;">#ag_standups</span>
+          </div>
+          <div style="overflow-y:auto;max-height:400px;scrollbar-width:none;-ms-overflow-style:none;">
+            <!-- I accomplished -->
+            <div class="standup-section">
+              <div class="standup-section-header"><span class="standup-section-icon">🚀</span><span class="standup-section-label">I accomplished</span><span class="standup-source">auto-filled from yesterday</span></div>
+              <!-- Checkbox list items -->
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 10px;">
+                  <div class="bulk-checkbox checked"></div>
+                  <span style="font-size:11px;color:rgba(255,255,255,0.85);flex:1;">Internal Projects - Emailing Team Weekly Sync</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 10px;">
+                  <div class="bulk-checkbox checked"></div>
+                  <span style="font-size:11px;color:rgba(255,255,255,0.85);flex:1;">Tadeáš - Sign-up form adjustments</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 10px;">
+                  <div class="bulk-checkbox checked"></div>
+                  <span style="font-size:11px;color:rgba(255,255,255,0.85);flex:1;">MIJ - B2B email redesign</span>
+                </div>
+                <!-- Add task button -->
+                <div style="display:flex;align-items:center;justify-content:center;gap:6px;border:1px dashed rgba(255,255,255,0.15);border-radius:8px;padding:7px 10px;cursor:pointer;">
+                  <span style="font-size:11px;color:rgba(255,255,255,0.3);">+ Add task</span>
+                </div>
+              </div>
+            </div>
+            <!-- I will work on -->
+            <div class="standup-section">
+              <div class="standup-section-header"><span class="standup-section-icon">⏩</span><span class="standup-section-label">I will work on</span><span class="standup-source">auto-filled from today</span></div>
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 10px;">
+                  <div class="bulk-checkbox checked"></div>
+                  <span style="font-size:11px;color:rgba(255,255,255,0.85);flex:1;">Krekry - Browse abandonment flow</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 10px;">
+                  <div class="bulk-checkbox checked"></div>
+                  <span style="font-size:11px;color:rgba(255,255,255,0.85);flex:1;">Codex Labs - Candy Rack setup</span>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:center;gap:6px;border:1px dashed rgba(255,255,255,0.15);border-radius:8px;padding:7px 10px;cursor:pointer;">
+                  <span style="font-size:11px;color:rgba(255,255,255,0.3);">+ Add task</span>
+                </div>
+              </div>
+            </div>
+            <!-- Possible problems -->
+            <div class="standup-section">
+              <div class="standup-section-header"><span class="standup-section-icon">🚨</span><span class="standup-section-label">Possible problems</span></div>
+              <textarea class="standup-textarea" rows="2" placeholder="Optional"></textarea>
+            </div>
+            <!-- I would like to share -->
+            <div class="standup-section" style="border-bottom:none;">
+              <div class="standup-section-header"><span class="standup-section-icon">🙋</span><span class="standup-section-label">I would like to share</span></div>
+              <textarea class="standup-textarea" rows="2" placeholder="Optional"></textarea>
+            </div>
+          </div>
+          <div class="standup-footer">
+            <span class="standup-channel">#ag_standups</span>
+            <button class="btn-send-slack">↑ Send to Slack</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Only Today tab entries are included in standup auto-fill. Tomorrow/Later tabs excluded.<br>
+    Format: "ClientName - TaskDescription" or just task name if no client.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 6: SETTINGS
+============================================================ -->
+<div class="section">
+  <div class="section-title">6. Settings</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">6.1 Settings</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div class="bulk-back-row">
+            <span class="bulk-back-label">‹ Timer</span>
+            <span style="font-size:9px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.28);text-transform:uppercase;">Settings</span>
+          </div>
+          <div class="settings-section-label">Connections</div>
+          <div class="settings-row">
+            <div style="flex:1;"><div class="settings-row-label">Jira</div><div class="settings-connected">✓ lucia@digismoothie.com</div></div>
+            <button class="settings-disconnect-btn">Disconnect</button>
+          </div>
+          <div class="settings-row">
+            <div style="flex:1;"><div class="settings-row-label">Google Calendar</div><div class="settings-row-sub">Sync meetings as tasks at midnight.</div></div>
+            <button class="settings-connect-btn">Connect</button>
+          </div>
+          <hr class="settings-divider">
+          <div class="settings-section-label">Slack Standup</div>
+          <div class="settings-row">
+            <span class="settings-row-sub" style="flex:0 0 56px;">Channel</span>
+            <input class="settings-input" placeholder="#standup" value="#ag_standups" />
+            <button class="settings-save-btn">Save</button>
+          </div>
+          <div class="settings-row">
+            <span class="settings-row-sub" style="flex:0 0 56px;">Member ID</span>
+            <input class="settings-input" placeholder="U0123456789" value="UT43THJ9H" />
+            <button class="settings-save-btn">Save</button>
+          </div>
+          <hr class="settings-divider">
+          <div class="settings-section-label">Timer</div>
+          <div class="toggle-wrap">
+            <div class="toggle-text"><div class="toggle-title">Keep tasks until manually removed</div><div class="toggle-desc">Completed tasks won't clear at midnight.</div></div>
+            <div class="toggle-switch"><div class="toggle-knob"></div></div>
+          </div>
+          <hr class="settings-divider">
+          <div class="settings-section-label">Appearance</div>
+          <div class="settings-row">
+            <div style="flex:1;"><div class="settings-row-label">Theme</div><div class="settings-row-sub">Switch between dark and light mode.</div></div>
+            <div style="display:flex;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:99px;padding:2px;gap:1px;">
+              <button style="font-size:9px;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,0.18);border:none;color:white;font-family:inherit;cursor:pointer;font-weight:600;">Dark</button>
+              <button style="font-size:9px;padding:3px 9px;border-radius:99px;background:none;border:none;color:rgba(255,255,255,0.4);font-family:inherit;cursor:pointer;">Light</button>
+            </div>
+          </div>
+          <div style="height:8px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="state">
+      <div class="state-label">6.2 Settings — Jira disconnected notification</div>
+      <div class="popup-body">
+        <div class="ltt-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="ltt-avatar">LD<div class="notif-badge">1</div></div>
+              <button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button>
+            </div>
+          </div>
+          <div class="bulk-back-row">
+            <span class="bulk-back-label">‹ Timer</span>
+            <span style="font-size:9px;font-weight:700;letter-spacing:0.08em;color:rgba(255,255,255,0.28);text-transform:uppercase;">Settings</span>
+          </div>
+          <!-- Notification banner -->
+          <div style="margin:10px 14px;background:rgba(224,82,82,0.12);border:1px solid rgba(224,82,82,0.3);border-radius:10px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-size:11px;font-weight:600;color:rgba(255,180,180,0.9);margin-bottom:2px;">Jira disconnected</div>
+              <div style="font-size:9px;color:rgba(255,255,255,0.4);">Reconnect to log time and search issues.</div>
+            </div>
+            <button style="font-size:9px;padding:3px 8px;border-radius:99px;background:rgba(80,180,100,0.2);border:1px solid rgba(80,180,100,0.35);color:#7fd89a;cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap;">Connect</button>
+          </div>
+          <div class="settings-section-label">Connections</div>
+          <div class="settings-row">
+            <div style="flex:1;"><div class="settings-row-label">Jira</div><div class="settings-row-sub" style="color:rgba(224,82,82,0.7);">Token expired — reconnect required</div></div>
+            <button class="settings-connect-btn">Connect</button>
+          </div>
+          <div class="settings-row" style="padding-bottom:10px;">
+            <div style="flex:1;"><div class="settings-row-label">Google Calendar</div><div class="settings-connected">✓ lucia@digismoothie.com</div></div>
+            <button class="settings-disconnect-btn">Disconnect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Settings opened by clicking the avatar button.<br>
+    Avatar shows red badge with count when notifications are active.<br>
+    Clicking avatar → opens Settings where notifications are shown as banners.<br>
+    Jira token validity checked every 60s. If refresh fails, status flips to disconnected and badge appears.<br>
+    Notifications: jira-disconnected, gcal-disconnected, standup-not-sent (after 10:30am on weekdays).
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 7: NAV — HAMBURGER MENU
+============================================================ -->
+<div class="section">
+  <div class="section-title">7. Navigation — Hamburger Dropdown</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">7.1 Timer active</div>
+      <div class="hdd">
+        <div class="hdd-item active"><span class="hdd-icon" style="font-size:8px;color:rgba(255,255,255,0.7);">▶</span> Timer</div>
+        <div class="hdd-item"><span class="hdd-icon" style="font-size:11px;color:rgba(255,255,255,0.3);line-height:1;">≡</span> History</div>
+        <div class="hdd-item"><span class="hdd-icon"><span class="w1"><span class="w1d"></span><span class="w1d"></span><span class="w1d"></span><span class="w1d"></span></span></span> Weekly</div>
+      </div>
+    </div>
+    <div class="state">
+      <div class="state-label">7.2 History active</div>
+      <div class="hdd">
+        <div class="hdd-item"><span class="hdd-icon" style="font-size:8px;color:rgba(255,255,255,0.3);">▶</span> Timer</div>
+        <div class="hdd-item active"><span class="hdd-icon" style="font-size:11px;color:rgba(255,255,255,0.7);line-height:1;">≡</span> History</div>
+        <div class="hdd-item"><span class="hdd-icon"><span class="w1"><span class="w1d"></span><span class="w1d"></span><span class="w1d"></span><span class="w1d"></span></span></span> Weekly</div>
+      </div>
+    </div>
+    <div class="state">
+      <div class="state-label">7.3 Weekly active</div>
+      <div class="hdd">
+        <div class="hdd-item"><span class="hdd-icon" style="font-size:8px;color:rgba(255,255,255,0.3);">▶</span> Timer</div>
+        <div class="hdd-item"><span class="hdd-icon" style="font-size:11px;color:rgba(255,255,255,0.3);line-height:1;">≡</span> History</div>
+        <div class="hdd-item active"><span class="hdd-icon"><span class="w1"><span class="w1d" style="background:rgba(255,255,255,0.7);"></span><span class="w1d" style="background:rgba(255,255,255,0.7);"></span><span class="w1d" style="background:rgba(255,255,255,0.7);"></span><span class="w1d" style="background:rgba(255,255,255,0.7);"></span></span></span> Weekly</div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Hamburger: 3 bars, 14×1.5px, rgba(255,255,255,0.4), no border, no background.<br>
+    Dropdown: top-right, dark gradient, borderRadius 12px, minWidth 155px.<br>
+    Icons: ▶ at 8px (Timer), ≡ at 11px (History), 2×2 dot grid at 7×7px (Weekly).<br>
+    Active: white + fontWeight 600. Inactive: rgba(255,255,255,0.55).<br>
+    Closes on outside click.<br>
+    History/Weekly view title: shows ‹ arrow before the label, clicking returns to Timer. Arrow color rgba(255,255,255,0.4), slightly smaller than title text. Timer view title is plain text (no arrow — nowhere to go back to).
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 8: ENTRY ACTION SHEET (BOTTOM SHEET)
+============================================================ -->
+<div class="section">
+  <div class="section-title">8. Entry Action Sheet — Bottom Sheet</div>
+  <div class="states-row">
+
+    <!-- 8.1 Today entry sheet -->
+    <div class="state">
+      <div class="state-label">8.1 Today entry — sheet open</div>
+      <div class="popup-body">
+        <div class="ltt-card" style="position:relative;height:520px;overflow:hidden;">
+          <!-- Full timer header -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <!-- Sub-tabs -->
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;"><button class="sub-tab active">Today</button><button class="sub-tab">Tomorrow</button><button class="sub-tab">Later</button></div>
+            <button class="add-task-btn">+</button>
+          </div>
+          <!-- Entries (dimmed) -->
+          <div style="opacity:0.3;">
+            <div class="entry"><button class="entry-play-btn"><div class="play-icon"></div></button><div class="entry-body"><div class="entry-badges"><span class="b-client" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);">MIJ</span><span class="b-jira">DSM-102</span></div><div class="entry-name">MIJ Jul 26</div><div class="entry-desc">Monthly report + analysis</div></div><div class="entry-right"><span class="entry-time">01:24:00</span><span class="entry-dots">···</span></div></div>
+            <div class="entry"><button class="entry-play-btn"><div class="play-icon"></div></button><div class="entry-body"><div class="entry-badges"><span class="b-client" style="background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.3);color:rgba(110,231,183,0.9);">Kintsugi</span><span class="b-jira">DSM-113</span></div><div class="entry-name">Kintsugi Jul 26</div><div class="entry-desc">EN flows implementation</div></div><div class="entry-right"><span class="entry-time">00:45:00</span><span class="entry-dots">···</span></div></div>
+            <div class="entry" style="padding-bottom:8px;"><button class="entry-play-btn"><div class="play-icon"></div></button><div class="entry-body"><div class="entry-badges"><span class="b-client" style="background:rgba(167,139,250,0.2);border:1px solid rgba(167,139,250,0.35);color:rgba(196,181,253,0.9);">Tadeáš</span><span class="b-jira">DSM-107</span></div><div class="entry-name">Tadeáš Jul 26</div><div class="entry-desc">Sign-up form adjustments</div></div><div class="entry-right"><span class="entry-time">00:32:00</span><span class="entry-dots">···</span></div></div>
+          </div>
+          <!-- Footer (dimmed) -->
+          <div class="footer" style="opacity:0.3;">
+            <span class="footer-label">Total today</span>
+            <div class="footer-right"><button class="btn-jira">↑ Jira</button><button class="btn-standup">Standup</button><span class="footer-time">2h 41m</span></div>
+          </div>
+          <!-- Dim overlay (clickable to close) -->
+          <div class="bs-overlay" style="cursor:pointer;" title="Click to close"></div>
+          <!-- Bottom sheet: fixed to bottom ~2/3 of card, scrollable -->
+          <div class="bs-sheet" style="max-height:68%;overflow-y:auto;scrollbar-width:none;">
+            <div class="bs-group">
+              <div class="bs-item"><span class="bs-icon">→</span> Move to Tomorrow</div>
+              <div class="bs-item"><span class="bs-icon">→</span> Move to Later</div>
+            </div>
+            <div class="bs-group">
+              <div class="bs-item"><span class="bs-icon">⏱</span> Add time manually</div>
+              <div class="bs-item"><span class="bs-icon">✎</span> Edit tracked time</div>
+            </div>
+            <div class="bs-group">
+              <div class="bs-item"><span class="bs-icon">↑</span> Send to Jira</div>
+            </div>
+            <div class="bs-group">
+              <div class="bs-item"><span class="bs-icon">⌗</span> Change Jira link</div>
+              <div class="bs-item"><span class="bs-icon">✎</span> Edit description</div>
+              <div class="bs-item"><span class="bs-icon">★</span> Add to favourites</div>
+              <div class="bs-item"><span class="bs-icon">⧉</span> Duplicate as new task</div>
+              <div class="bs-item"><span class="bs-icon">✕</span> Remove from timer</div>
+            </div>
+            <div class="bs-group">
+              <div class="bs-item danger"><span class="bs-icon">✕</span> Delete task</div>
+            </div>
+            <div class="bs-cancel">Cancel</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8.2 Tomorrow entry sheet -->
+    <div class="state">
+      <div class="state-label">8.2 Tomorrow entry — sheet open</div>
+      <div class="popup-body">
+        <div class="ltt-card" style="position:relative;height:360px;overflow:hidden;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.8);">Timer</span>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="ltt-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;"><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span><span style="display:block;width:14px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:2px;"></span></button></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;"><button class="sub-tab">Today</button><button class="sub-tab active">Tomorrow</button><button class="sub-tab">Later</button></div>
+            <button class="add-task-btn">+</button>
+          </div>
+          <div style="opacity:0.3;">
+            <div class="entry" style="padding-bottom:8px;"><div class="entry-body"><div class="entry-badges"><span class="b-client" style="background:rgba(167,139,250,0.2);border:1px solid rgba(167,139,250,0.35);color:rgba(196,181,253,0.9);">Tadeáš</span><span class="b-jira">DSM-107</span></div><div class="entry-name">Tadeáš Jul 27</div><div class="entry-desc">Q3 brief planning</div></div><div class="entry-right"><span class="entry-dots">···</span></div></div>
+          </div>
+          <div class="bs-overlay" style="cursor:pointer;" title="Click to close"></div>
+          <div class="bs-sheet" style="max-height:68%;overflow-y:auto;scrollbar-width:none;">
+            <div class="bs-group">
+              <div class="bs-item"><span class="bs-icon">←</span> Move to Today</div>
+              <div class="bs-item"><span class="bs-icon">→</span> Move to Later</div>
+            </div>
+            <div class="bs-group">
+              <div class="bs-item"><span class="bs-icon">⌗</span> Change Jira link</div>
+              <div class="bs-item"><span class="bs-icon">✎</span> Edit description</div>
+              <div class="bs-item"><span class="bs-icon">★</span> Add to favourites</div>
+              <div class="bs-item"><span class="bs-icon">⧉</span> Duplicate as new task</div>
+            </div>
+            <div class="bs-group">
+              <div class="bs-item danger"><span class="bs-icon">✕</span> Delete task</div>
+            </div>
+            <div class="bs-cancel">Cancel</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div class="notes">
+    Bottom sheet replaces the floating dropdown. Triggered by ··· button on any entry.<br>
+    Sheet occupies the bottom ~2/3 of the popup. Top 1/3 shows the timer dimmed behind the overlay.<br>
+    Dismiss: click the dimmed overlay area above the sheet, or tap Cancel at the bottom.<br>
+    Sheet is scrollable if content overflows. No drag handle (desktop app).<br>
+    Entry name + description shown as subtitle at top of sheet for context.<br>
+    Today tab: Move to Tomorrow/Later · Add time manually · Edit tracked time · Send to Jira · Change Jira link · Edit description · Add to favourites · Duplicate · Remove from timer · Delete<br>
+    Tomorrow/Later tabs: Move to (other two tabs) · Change Jira link · Edit description · Add to favourites · Duplicate · Delete (no time-related options)<br>
+    No window expansion needed — sheet stays within the existing 600px window height.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 9: MEETING POPUP NOTIFICATIONS
+============================================================ -->
+<div class="section">
+  <div class="section-title">9. Meeting Popup Notifications</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">9.1 10-minute warning</div>
+      <div style="background:#07070f;padding:10px;display:inline-block;">
+        <div class="notif-popup">
+          <div class="notif-header">
+            <div class="notif-dot purple"></div>
+            <span class="notif-label">Upcoming meeting</span>
+            <button class="notif-close">✕</button>
+          </div>
+          <div class="notif-body">
+            <div class="notif-name">Internal Meetings</div>
+            <div class="notif-desc">PM Sync</div>
+            <div class="notif-divider"></div>
+            <div class="notif-time">Starts at 2:15 PM · in 10 minutes</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="state">
+      <div class="state-label">9.2 1-minute warning</div>
+      <div style="background:#07070f;padding:10px;display:inline-block;">
+        <div class="notif-popup">
+          <div class="notif-header">
+            <div class="notif-dot red"></div>
+            <span class="notif-label">Starting now</span>
+            <button class="notif-close">✕</button>
+          </div>
+          <div class="notif-body">
+            <div class="notif-name">Internal Meetings</div>
+            <div class="notif-desc">PM Sync</div>
+            <button class="btn-join" style="margin-bottom:10px;">▶ Join meeting · 2:15 PM</button>
+            <div class="notif-divider"></div>
+            <div class="notif-time">Starts at 2:15 PM · in 1 minute</div>
+            <button class="btn-start-tracking">▶ Start tracking</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Position: top-right of screen, y:48 (below menu bar), x: screenWidth - 320.<br>
+    10-min: purple dot, label "Upcoming meeting", height 130px, no action button.<br>
+    1-min: red pulsing dot, label "Starting now", height 160px, green "▶ Start tracking" button.<br>
+    Dismissing 10-min popup does NOT block the 1-min popup (separate dismissed keys: gcalEventId:10min / gcalEventId:1min).<br>
+    "▶ Start tracking": pauses active timer, starts meeting entry, shows main window.<br>
+    Dismissed state resets at midnight. Weekends excluded.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 9B: STANDUP REMINDER POPUP
+============================================================ -->
+<div class="section">
+  <div class="section-title">9b. Standup Reminder Popup</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">9b.1 Standup reminder</div>
+      <div style="background:#07070f;padding:10px;display:inline-block;">
+        <div class="notif-popup">
+          <div class="notif-header">
+            <div class="notif-dot" style="background:#5b9dff;"></div>
+            <span class="notif-label">Standup reminder</span>
+            <button class="notif-close">✕</button>
+          </div>
+          <div class="notif-body">
+            <div class="notif-name">Don't forget your standup</div>
+            <div class="notif-desc">Your team is waiting in #ag_standups</div>
+            <div class="notif-divider"></div>
+            <div class="notif-time">Due by 11:00 AM</div>
+            <button class="btn-start-tracking" style="background:rgba(60,120,255,0.25);border:1px solid rgba(60,120,255,0.45);color:rgba(120,170,255,0.95);">↑ Send standup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Standup is due by 11:00 AM. Reminder popup triggered at 10:30 AM local time on weekdays if standup not yet sent that day.<br>
+    Position: same as meeting popups — top-right, y:48.<br>
+    Blue dot, label "Standup reminder", "↑ Send standup" button.<br>
+    "↑ Send standup" button: opens the main window in the Slack Standup view.<br>
+    Auto-dismisses immediately when the standup is sent (from any surface).<br>
+    Dismissed state resets at midnight. Weekends excluded. Only fires once per day.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 10: COLORED CLIENT BADGE PALETTE
+============================================================ -->
+<div class="section">
+  <div class="section-title">10. Colored Client Badge Palette</div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;max-width:500px;font-family:system-ui,-apple-system,sans-serif;">
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(167,139,250,0.2);border:1px solid rgba(167,139,250,0.35);color:rgba(196,181,253,0.9);">0 purple</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.3);color:rgba(125,211,252,0.9);">1 sky</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.3);color:rgba(110,231,183,0.9);">2 teal</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(251,146,60,0.15);border:1px solid rgba(251,146,60,0.3);color:rgba(253,186,116,0.9);">3 orange</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(244,114,182,0.15);border:1px solid rgba(244,114,182,0.3);color:rgba(249,168,212,0.9);">4 pink</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(250,204,21,0.12);border:1px solid rgba(250,204,21,0.25);color:rgba(253,224,71,0.9);">5 yellow</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(99,102,241,0.2);border:1px solid rgba(99,102,241,0.35);color:rgba(165,180,252,0.9);">6 indigo</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(20,184,166,0.15);border:1px solid rgba(20,184,166,0.3);color:rgba(94,234,212,0.9);">7 cyan</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(132,204,22,0.12);border:1px solid rgba(132,204,22,0.25);color:rgba(190,242,100,0.9);">8 lime</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:rgba(252,165,165,0.9);">9 red</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.25);color:rgba(253,224,71,0.85);">10 amber</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.3);color:rgba(216,180,254,0.9);">11 violet</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.25);color:rgba(134,239,172,0.9);">12 green</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(236,72,153,0.15);border:1px solid rgba(236,72,153,0.3);color:rgba(249,168,212,0.9);">13 rose</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(6,182,212,0.15);border:1px solid rgba(6,182,212,0.3);color:rgba(103,232,249,0.9);">14 aqua</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);color:rgba(252,211,77,0.9);">15 gold</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(139,92,246,0.18);border:1px solid rgba(139,92,246,0.32);color:rgba(196,181,253,0.9);">16 lavender</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.25);color:rgba(110,231,183,0.85);">17 emerald</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(249,115,22,0.15);border:1px solid rgba(249,115,22,0.3);color:rgba(253,186,116,0.9);">18 coral</span>
+    <span style="font-size:9px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.3);color:rgba(147,197,253,0.9);">19 blue</span>
+  </div>
+  <div class="notes" style="margin-top:12px;">
+    20 colors, assigned in order of first appearance per user (stored in user_settings.client_colors as JSON).<br>
+    Same clientName always gets same color. New clientName → next available index.<br>
+    Color slot recycled if clientName not seen in any entry for 90+ days.<br>
+    Beyond 20 clients: index % 20 (wrap around, collisions accepted at that scale).<br>
+    Jira key: plain dim text (no pill), rgba(255,255,255,0.25), fontWeight 500, no border.
+  </div>
+</div>
+
+<!-- ============================================================
+     SECTION 11: LOGIN SCREEN (DARK MODE)
+============================================================ -->
+<div class="section">
+  <div class="section-title">11. Login Screen</div>
+  <div class="states-row">
+    <div class="state">
+      <div class="state-label">11.1 Login — dark mode</div>
+      <div class="popup-body">
+        <div class="ltt-card" style="width:300px;">
+          <div style="padding:32px 24px 24px;display:flex;flex-direction:column;align-items:center;">
+            <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTA1NCIgaGVpZ2h0PSIyMjAiIHZpZXdCb3g9IjAgMCAxMDU0IDIyMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTU5LjAwMjcgMjIwQzg0LjI4MDQgMjIwIDEwNC43NzMgMTk5LjQ5OSAxMDQuNzczIDE3NC4yMTFDMTA0Ljc3MyAxNDguOTIzIDg0LjI4MTMgMTI4LjQyMyA1OS4wMDI3IDEyOC40MjNDMzMuNzI0MSAxMjguNDIzIDEzLjIzMjQgMTQ4LjkyMiAxMy4yMzI0IDE3NC4yMTFDMTMuMjMyNCAxOTkuNSAzMy43MjQxIDIyMCA1OS4wMDI3IDIyMFoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik01OS4wMDA0IDExOC4wNDhDOTEuNTg1OSAxMTguMDQ4IDExOC4wMDEgOTEuNjIyNSAxMTguMDAxIDU5LjAyMzdDMTE4LjAwMSAyNi40MjQ5IDkxLjU4NTkgMCA1OS4wMDA0IDBDMjYuNDE0OSAwIDAgMjYuNDI1NyAwIDU5LjAyNDZDMCA5MS42MjM0IDI2LjQxNDkgMTE4LjA0OCA1OS4wMDA0IDExOC4wNDhaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNMjA2Ljg0NyAxNDMuOTQzSDE4NS40ODFWNzUuNTUyNkgyMDUuNjgxQzIyOS44OTYgNzUuNTUyNiAyMzkuODY2IDg1LjI4NTYgMjM5Ljg2NiAxMDguOTA0QzIzOS44NjYgMTMxLjYxNSAyMzAuNDE0IDE0My45NDMgMjA2Ljg0NyAxNDMuOTQzWk0yMDguMTQyIDU5LjMzMDlIMTY4VjE2MC4xNjVIMjA4LjE0MkMyMzkuODY2IDE2MC4xNjUgMjU4LjY0MiAxNDAuODI5IDI1OC42NDIgMTA4LjkwNEMyNTguNjQyIDc2Ljk4MDEgMjQyLjk3NCA1OS4zMzA5IDIwOC4xNDIgNTkuMzMwOVpNMjcwLjE2NyA4MS4yNjI2VjE2MC4xNjVIMjg3LjY0OFY4MS4yNjI2SDI3MC4xNjdaTTM4Ni44MzYgODEuMjYyNlYxNjAuMTY1SDQwNC4zMTdWODEuMjYyNkgzODYuODM2Wk00NTQuMyAxMTMuNTc2QzQzOS40MDkgMTEwLjg1MSA0MzYuMDQyIDEwNy4wODggNDM2LjA0MiAxMDEuNTA3QzQzNi4wNDIgOTYuNzA1NyA0NDEuOTk5IDkzLjQ2MTQgNDUwLjAyNyA5My40NjE0QzQ1Ny40MDggOTMuNDYxNCA0NjUuMDQ4IDk3LjM1NDYgNDY1LjA0OCAxMDQuMjMzSDQ4Mi4zOTlDNDgyLjM5OSA5MC40NzY2IDQ3MS42NTIgNzkuMTg2MyA0NTAuMjg2IDc5LjE4NjNDNDI5LjMwOSA3OS4xODYzIDQxOC45NSA4OC4yNzA0IDQxOC45NSAxMDIuNTQ2QzQxOC45NSAxMTUuNTIzIDQyNi4yMDEgMTIyLjY2IDQ0Ny4xNzggMTI2Ljk0M0M0NjIuODQ2IDEyOS42NjggNDY3LjI0OSAxMzIuNzgzIDQ2Ny4yNDkgMTM5LjAxMkM0NjcuMjQ5IDE0NC40NjIgNDYwLjM4NiAxNDguMDk2IDQ1MC44MDQgMTQ4LjA5NkM0MzkuNzk3IDE0OC4wOTYgNDMzLjA2NCAxNDEuODY3IDQzMy4wNjQgMTM0LjZINDE1LjU4M0M0MTUuNTgzIDE1MC4zMDIgNDI1LjgxMyAxNjIuMzcxIDQ1MS4wNjMgMTYyLjM3MUM0NzMuNTk0IDE2Mi4zNzEgNDg0LjczIDE1Mi44OTggNDg0LjczIDEzOC4yMzNDNDg0LjczIDEyNS43NzUgNDc3LjYwOCAxMTcuOTg5IDQ1NC4zIDExMy41NzZaTTY2OC43MzQgMTQ2LjE0OUM2NTMuNzEzIDE0Ni4xNDkgNjQ3LjEwOSAxMzYuNjc2IDY0Ny4xMDkgMTIwLjMyNUM2NDcuMTA5IDEwNC4xMDMgNjU0LjIzMSA5NS40MDggNjY4LjczNCA5NS40MDhDNjgzLjM2NiA5NS40MDggNjkwLjQ4OCAxMDQuMTAzIDY5MC40ODggMTIwLjMyNUM2OTAuNDg4IDEzNi42NzYgNjgzLjYyNSAxNDYuMTQ5IDY2OC43MzQgMTQ2LjE0OVpNNjY4Ljk5MyA3OS4xODYzQzY0NC4zOSA3OS4xODYzIDYyOC45ODEgOTQuNDk5NiA2MjguOTgxIDEyMC41ODRDNjI4Ljk4MSAxNDYuNDA5IDY0My42MTMgMTYyLjM3MSA2NjguOTkzIDE2Mi4zNzFDNjkzLjg1NSAxNjIuMzcxIDcwOC42MTcgMTQ2LjQwOSA3MDguNjE3IDEyMC41ODRDNzA4LjYxNyA5NC40OTk2IDY5My4wNzggNzkuMTg2MyA2NjguOTkzIDc5LjE4NjNaTTc1Ni4zOTggMTQ2LjE0OUM3NDEuMjQ4IDE0Ni4xNDkgNzM0LjUxNCAxMzYuNjc2IDczNC41MTQgMTIwLjMyNUM3MzQuNTE0IDEwNC4xMDMgNzQxLjYzNiA5NS40MDggNzU2LjM5OCA5NS40MDhDNzcxLjAzIDk1LjQwOCA3NzcuODkzIDEwNC4xMDMgNzc3Ljg5MyAxMjAuMzI1Qzc3Ny44OTMgMTM2LjY3NiA3NzEuMjg5IDE0Ni4xNDkgNzU2LjM5OCAxNDYuMTQ5Wk03NTYuNTI3IDc5LjE4NjNDNzMyLjA1NCA3OS4xODYzIDcxNi4zODYgOTQuNDk5NiA3MTYuMzg2IDEyMC41ODRDNzE2LjM4NiAxNDYuNDA5IDczMS4xNDggMTYyLjM3MSA3NTYuNTI3IDE2Mi4zNzFDNzgxLjUxOSAxNjIuMzcxIDc5Ni4wMjIgMTQ2LjQwOSA3OTYuMDIyIDEyMC41ODRDNzk2LjAyMiA5NC40OTk2IDc4MC42MTIgNzkuMTg2MyA3NTYuNTI3IDc5LjE4NjNaTTgyOS4wNDEgODEuMjYyNlY1OS4zMzA5SDgxMS41NlY4MS4yNjI2SDc5OS45MDZWOTUuNTM3N0g4MTEuNTZWMTM2LjE1N0M4MTEuNTYgMTUwLjgyMSA4MTguMjk0IDE2Mi4zNzEgODM1LjUxNiAxNjIuMzcxQzg0Mi4yNDkgMTYyLjM3MSA4NDYuMTM0IDE2MS41OTMgODUwLjc5NSAxNjAuMjk1VjE0My40MjRDODQ3LjE3IDE0NC40NjIgODQzLjY3NCAxNDUuMzcxIDgzOS43ODkgMTQ1LjM3MUM4MzEuODkgMTQ1LjM3MSA4MjkuMDQxIDE0MS4zNDggODI5LjA0MSAxMzMuNTYxVjk1LjUzNzdIODUwLjc5NVY4MS4yNjI2SDgyOS4wNDFaTTk0OS43MjUgODEuMjYyNlYxNjAuMTY1SDk2Ny4yMDZWODEuMjYyNkg5NDkuNzI1Wk0xMDM3LjI2IDExMi43OThIOTk1LjU2NEM5OTcuMTE4IDEwMi41NDYgMTAwNS40MSA5NS40MDggMTAxNS43NiA5NS40MDhDMTAyOS44OCA5NS40MDggMTAzNi43NCAxMDIuNTQ2IDEwMzcuMjYgMTEyLjc5OFpNMTA1My40NSAxMjcuMDczQzEwNTYuMTcgMTA2LjA0OSAxMDQ5LjY5IDc5LjE4NjMgMTAxNS43NiA3OS4xODYzQzk5NC4zOTkgNzkuMTg2MyA5NzkuMzc4IDk0Ljg4ODkgOTc5LjM3OCAxMjEuNjIyQzk3OS4zNzggMTQ4LjA5NiA5OTQuMzk5IDE2Mi4yNDEgMTAxNS43NiAxNjIuMjQxQzEwMzguNDIgMTYyLjI0MSAxMDQ4LjE0IDE1MC4zMDIgMTA1Mi40MSAxMzcuMDY1SDEwMzYuNjFDMTAzMy43NiAxNDIuOTA1IDEwMjYuMjUgMTQ2LjAyIDEwMTUuNzYgMTQ2LjAyQzEwMDUuOTIgMTQ2LjAyIDk5Ni42IDEzOS4wMTIgOTk1LjQzNSAxMjcuMDczSDEwNTMuNDVaTTk1OC41MyA1MS4wMjU0Qzk1Mi44MzMgNTEuMDI1NCA5NDguMzAxIDU1LjU2NzUgOTQ4LjMwMSA2MS4yNzc1Qzk0OC4zMDEgNjYuOTg3NSA5NTIuODMzIDcxLjM5OTkgOTU4LjUzIDcxLjM5OTlDOTY0LjIyOCA3MS4zOTk5IDk2OC42MyA2Ni45ODc1IDk2OC42MyA2MS4yNzc1Qzk2OC42MyA1NS41Njc1IDk2NC4yMjggNTEuMDI1NCA5NTguNTMgNTEuMDI1NFpNMzI2Ljg4MyAxNzYuNjI2QzMyMC4wMiAxNzYuNjI2IDMxMy45MTUgMTczLjI3MiAzMTMuOTE1IDE2Ny40MzJDMzEzLjkxNSAxNjEuMTYxIDMxOS42NTEgMTU4LjA4OSAzMjcuMDEyIDE1OC4wODlIMzQ1LjAxMUMzNTIuOTEgMTU4LjA4OSAzNTguNjI3IDE2MC4xNjUgMzU4LjYyNyAxNjcuNDMyQzM1OC42MjcgMTczLjI3MiAzNTIuOTEgMTc2LjYyNiAzNDQuODgyIDE3Ni42MjZDMzQyLjE2MyAxNzYuNjI2IDMyOS42MDIgMTc2LjYyNiAzMjYuODgzIDE3Ni42MjZaTTMzNC45MTEgOTUuNTM3N0MzNDcuMzQyIDk1LjUzNzcgMzUzLjQyOCAxMDAuNTk5IDM1My40MjggMTA5LjAzNEMzNTMuNDI4IDExNy40NjkgMzQ4LjExOSAxMjIuNTMxIDMzNS4wNDEgMTIyLjUzMUMzMjIuMDkyIDEyMi41MzEgMzE3LjMwMSAxMTcuNDY5IDMxNy4zMDEgMTA5LjAzNEMzMTcuMzAxIDEwMC44NTggMzIyLjM1MSA5NS41Mzc3IDMzNC45MTEgOTUuNTM3N1pNMzQ5LjAyNiAxNDUuODlMMzI1LjQ1OSAxNDYuMDJDMzIxLjMxNSAxNDYuMDIgMzE5LjExNCAxNDMuMTY1IDMxOS4xMTQgMTQwLjY5OUMzMTkuMTE0IDEzOC43NTIgMzIwLjAyIDEzNS44OTcgMzIyLjk5OCAxMzQuMDgxQzMyNi40OTUgMTM0Ljk4OSAzMzAuNTA5IDEzNS41MDggMzM0LjkxMSAxMzUuNTA4QzM1Ni45MjQgMTM1LjUwOCAzNjguMDYgMTI2LjI5NCAzNjguMDYgMTEwLjA3MkMzNjguMDYgMTAyLjU0NiAzNjEuODQ1IDk3LjA5NSAzNTguMDkgOTUuNTM3N0gzNzMuNDk5QzM3NC4xNDYgOTUuNTM3NyAzNzQuNzk0IDk0LjQ5OTYgMzc0Ljc5NCA5My43MjA5VjgxLjI2MjZIMzM1LjY4OEMzMTMuOTM0IDgxLjI2MjYgMzAxLjExNSA5MC44NjU5IDMwMS4xMTUgMTA4Ljc3NUMzMDEuMTE1IDExOC4yNDggMzA2LjE2NSAxMjUuNTE1IDMxMy44MDUgMTMwLjA1OEMzMDguODg0IDEzMy45NTEgMzA0LjM1MiAxMzkuMDEyIDMwNC4zNTIgMTQ0Ljg1MkMzMDQuMzUyIDE0OC44NzUgMzA1LjkwNiAxNTEuMDgxIDMwNy41ODkgMTU0LjU4NUMzMDQuMDkzIDE1Ny4xOCAyOTkuMDQzIDE2MS41OTMgMjk5LjA0MyAxNjkuNTA5QzI5OS4wNDMgMTc5LjI0MiAzMDcuNTg5IDE4OC45NzUgMzI0LjI5MyAxODguOTc1QzMzMi40NTEgMTg4Ljk3NSAzNDAuODY4IDE4OC45NzUgMzQ5LjAyNiAxODguOTc1QzM2My4zOTkgMTg4Ljk3NSAzNzMuODg3IDE3OS4zNzIgMzczLjg4NyAxNjcuNDMyQzM3My44ODcgMTU0LjY3NSAzNjMuMDEgMTQ1Ljc2IDM0OS4wMjYgMTQ1Ljg5Wk05MDYuMjE3IDc5LjE4NjNDODkzLjEzOCA3OS4xODYzIDg4NC43MjIgODUuOTM0NSA4ODIuMDAyIDkyLjgxMjVWNTUuOTU2OEg4NjQuNTIxVjE2MC4xNjVIODgyLjAwMlYxMTUuMzkzQzg4Mi4wMDIgMTAzLjU4NCA4ODkuNzcyIDk1LjUzNzcgOTAyLjA3MyA5NS41Mzc3QzkxMi41NjIgOTUuNTM3NyA5MTYuODM1IDEwMi41NDYgOTE2LjgzNSAxMTIuMTQ5VjE2MC4xNjVIOTM0LjMxNlYxMDcuMzQ3QzkzNC4zMTYgOTAuMjE3IDkyMi40MDMgNzkuMTg2MyA5MDYuMjE3IDc5LjE4NjNaTTYxOS4xNCAxMDcuMzQ3QzYxOS4xNCA5NS4xNDg0IDYxMi4wMTggNzkuMTg2MyA1OTAuOTExIDc5LjE4NjNDNTc0LjMzNiA3OS4xODYzIDU2Ny42MDMgODguNDAwMiA1NjQuNDk1IDk1LjkyNzFDNTU5LjU3NSA4MS4yNjI2IDU0NC45NDIgNzkuMTg2MyA1MzcuMTczIDc5LjE4NjNDNTI5LjUzMyA3OS4xODYzIDUxNi4wNjYgODUuMTU1OSA1MTMuMDg4IDk0Ljc1OTFWODEuMjYyNkg0OTUuNjA3VjE2MC4xNjVINTEzLjA4OFYxMTMuNzA2QzUxMy4wODggMTAzLjU4NCA1MjAuOTg3IDk1LjUzNzcgNTMyLjkgOTUuNTM3N0M1NDMuNjQ4IDk1LjUzNzcgNTQ5LjQ3NSAxMDIuNTQ2IDU0OS40NzUgMTEzLjcwNlYxNjAuMTY1SDU2Ni45NTZWMTEzLjcwNkM1NjYuOTU2IDEwMy41ODQgNTc0LjMzNiA5NS41Mzc3IDU4Ni43NjcgOTUuNTM3N0M1OTcuMzg1IDk1LjUzNzcgNjAxLjY1OSAxMDMuOTczIDYwMS42NTkgMTEzLjcwNlYxNjAuMTY1SDYxOS4xNFYxMDcuMzQ3Wk0zOTUuNjQyIDUxLjAyNTRDMzg5Ljk0NCA1MS4wMjU0IDM4NS40MTIgNTUuNTY3NSAzODUuNDEyIDYxLjI3NzVDMzg1LjQxMiA2Ni45ODc1IDM4OS45NDQgNzEuMzk5OSAzOTUuNjQyIDcxLjM5OTlDNDAxLjMzOSA3MS4zOTk5IDQwNS43NDIgNjYuOTg3NSA0MDUuNzQyIDYxLjI3NzVDNDA1Ljc0MiA1NS41Njc1IDQwMS4zMzkgNTEuMDI1NCAzOTUuNjQyIDUxLjAyNTRaTTI3OC45NzIgNTEuMDI1NEMyNzMuMjc1IDUxLjAyNTQgMjY4Ljc0MiA1NS41Njc1IDI2OC43NDIgNjEuMjc3NUMyNjguNzQyIDY2Ljk4NzUgMjczLjI3NSA3MS4zOTk5IDI3OC45NzIgNzEuMzk5OUMyODQuNjcgNzEuMzk5OSAyODkuMDcyIDY2Ljk4NzUgMjg5LjA3MiA2MS4yNzc1QzI4OS4wNzIgNTUuNTY3NSAyODQuNjcgNTEuMDI1NCAyNzguOTcyIDUxLjAyNTRaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K" style="width:120px;margin-bottom:24px;opacity:0.92;" />
+            <div style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.5);margin-bottom:4px;">Agency Time Tracker</div>
+            <div style="font-size:11px;color:rgba(255,255,255,0.25);text-align:center;line-height:1.7;margin-bottom:28px;">Your hours will log themselves. Almost.<br><span style="color:rgba(255,255,255,0.18);">— LD</span></div>
+            <button style="display:flex;align-items:center;gap:10px;width:100%;justify-content:center;background:white;border:none;border-radius:10px;padding:11px 16px;cursor:pointer;font-family:inherit;">
+              <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
+              <span style="font-size:13px;font-weight:600;color:#1a1a1a;">Sign in with Google</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    Full-screen view shown before authentication.<br>
+    Background: same dark gradient as app (linear-gradient 145deg #1e1850 → #0e1830).<br>
+    Logo: white/inverted. Sign in button: white bg, dark text.
+  </div>
+</div>
+
+
+
+<!-- ============================================================
+     LIGHT MODE
+     Separate section. White page background, #F5F2F2 card/dropdown
+     background, purple accent #7856ff, gradient bloom inside card.
+============================================================ -->
+<div style="margin-top:60px;padding-top:40px;border-top:2px solid rgba(0,0,0,0.08);background:#ffffff;">
+
+<div style="font-family:monospace;font-size:13px;font-weight:700;color:rgba(0,0,0,0.5);margin-bottom:4px;padding:0 24px;">LIGHT MODE</div>
+<div style="font-family:monospace;font-size:10px;color:rgba(0,0,0,0.3);margin-bottom:28px;padding:0 24px;">All states below reflect the light mode design. Page bg: #ffffff. Card/dropdown bg: #F5F2F2. Accent: #7856ff.</div>
+
+<style>
+  .lm-wrap { background:#ffffff; padding:24px; display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; font-family:system-ui,-apple-system,sans-serif; }
+  .lm-col { display:flex; flex-direction:column; gap:6px; }
+  .lm-label { font-size:9px; color:rgba(0,0,0,0.3); font-family:monospace; text-align:center; }
+  .lm-card {
+    width:300px; background:#F5F2F2; border-radius:20px;
+    border:1px solid rgba(0,0,0,0.08);
+    box-shadow:0 4px 24px rgba(0,0,0,0.08),0 1px 4px rgba(0,0,0,0.05);
+    overflow:hidden; position:relative;
+  }
+  .lm-card::after {
+    content:''; position:absolute; bottom:-60px; left:-20%; right:-20%; height:320px;
+    background:
+      radial-gradient(ellipse 80% 70% at 20% 100%, rgba(216,180,254,0.85) 0%, transparent 65%),
+      radial-gradient(ellipse 70% 65% at 70% 100%, rgba(249,168,212,0.75) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 55% at 50% 100%, rgba(196,181,253,0.65) 0%, transparent 55%),
+      radial-gradient(ellipse 50% 50% at 85% 100%, rgba(167,139,250,0.55) 0%, transparent 50%);
+    pointer-events:none; z-index:0;
+  }
+  .lm-header { display:flex; align-items:center; justify-content:space-between; padding:10px 12px 10px 14px; border-bottom:1px solid rgba(0,0,0,0.07); position:relative; z-index:1; }
+  .lm-title { font-size:11px; font-weight:700; color:#1f2023; }
+  .lm-avatar { width:24px; height:24px; border-radius:50%; background:rgba(0,0,0,0.08); border:1px solid rgba(0,0,0,0.12); display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:600; color:rgba(0,0,0,0.55); flex-shrink:0; }
+  .lm-hbar { width:14px; height:1.5px; background:rgba(0,0,0,0.35); border-radius:2px; display:block; }
+  .lm-subtab { font-size:10px; padding:10px 14px; color:rgba(0,0,0,0.55); border:none; background:none; font-family:inherit; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .lm-subtab.active { color:#1f2023; font-weight:600; border-bottom-color:rgba(120,86,255,0.7); }
+  .lm-add { width:20px; height:20px; border-radius:50%; background:rgba(0,0,0,0.07); border:1px solid rgba(0,0,0,0.13); display:flex; align-items:center; justify-content:center; font-size:15px; color:rgba(0,0,0,0.55); line-height:1; cursor:pointer; flex-shrink:0; }
+  .lm-entry { padding:9px 14px; border-top:1px solid rgba(0,0,0,0.06); display:flex; align-items:flex-start; gap:8px; position:relative; z-index:1; }
+  .lm-entry.running { background:rgba(120,86,255,0.06); }
+  .lm-play { width:22px; height:22px; border-radius:50%; background:rgba(0,0,0,0.06); border:1px solid rgba(0,0,0,0.12); flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; margin-top:2px; }
+  .lm-play.running { background:rgba(120,86,255,0.1); border-color:rgba(120,86,255,0.4); }
+  .lm-play-icon { width:0; height:0; border-style:solid; border-width:4px 0 4px 7px; border-color:transparent transparent transparent rgba(0,0,0,0.45); margin-left:2px; }
+  .lm-jgroup { border-top:1px solid rgba(0,0,0,0.06); }
+  .lm-jgroup-header { padding:10px 14px; display:flex; align-items:center; gap:10px; cursor:grab; }
+  .lm-jgroup-chevron { background:none; border:none; color:rgba(0,0,0,0.4); cursor:pointer; padding:0; display:flex; align-items:center; font-size:12px; flex-shrink:0; }
+  .lm-jgroup-body { flex:1; min-width:0; }
+  .lm-jgroup-name { font-size:12px; font-weight:600; color:#1f2023; }
+  .lm-jgroup-total { font-size:12px; font-weight:600; color:rgba(0,0,0,0.5); font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .lm-jentry { padding:8px 14px 8px 38px; display:flex; align-items:center; gap:9px; border-top:1px solid rgba(0,0,0,0.05); cursor:grab; }
+  .lm-jentry.running { background:rgba(120,86,255,0.06); }
+  .lm-jentry-desc { flex:1; min-width:0; font-size:11px; color:rgba(0,0,0,0.7); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lm-jentry-desc.running { color:#5b3fd4; }
+  .lm-jentry-time { font-size:11px; font-weight:600; color:rgba(0,0,0,0.5); font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .lm-jentry-time.running { color:#5b3fd4; }
+  .lm-jentry-dots { font-size:11px; color:rgba(0,0,0,0.3); cursor:pointer; letter-spacing:1px; flex-shrink:0; }
+  .lm-pause { display:flex; gap:2px; }
+  .lm-pause-bar { width:2px; height:8px; background:#7856ff; border-radius:1px; }
+  .lm-pulse { width:6px; height:6px; border-radius:50%; background:#7856ff; flex-shrink:0; animation:lm-pulse 1.5s ease-in-out infinite; }
+  @keyframes lm-pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.8)} }
+  .lm-body { flex:1; min-width:0; }
+  .lm-badges { display:flex; gap:4px; margin-bottom:4px; align-items:center; flex-wrap:wrap; }
+  .lm-jira-key { font-size:9px; font-weight:500; color:rgba(0,0,0,0.4); letter-spacing:0.02em; }
+  .lm-b-meeting { font-size:9px; font-weight:700; padding:2px 7px; border-radius:99px; background:transparent; border:1px solid rgba(59,130,246,0.5); color:#1d4ed8; letter-spacing:0.02em; }
+  .lm-btn-join { font-size:9px; font-weight:600; padding:3px 9px; border-radius:99px; background:transparent; border:1px solid rgba(59,130,246,0.55); color:#1d4ed8; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+  .lm-name { font-size:12px; font-weight:600; color:#1f2023; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lm-name.running { color:#7856ff; }
+  .lm-desc { font-size:10px; color:rgba(0,0,0,0.5); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lm-right { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0; }
+  .lm-time { font-size:11px; font-weight:600; color:rgba(0,0,0,0.5); font-variant-numeric:tabular-nums; }
+  .lm-time.running { color:#7856ff; }
+  .lm-dots { font-size:13px; color:rgba(0,0,0,0.25); padding:0 2px; cursor:pointer; }
+  .lm-footer { display:flex; align-items:center; justify-content:space-between; padding:9px 14px; border-top:1px solid rgba(0,0,0,0.07); position:relative; z-index:1; }
+  .lm-footer-label { font-size:9px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#1f2023; }
+  .lm-footer-right { display:flex; gap:5px; align-items:center; }
+  .lm-btn-jira { font-size:9px; padding:3px 7px; border-radius:99px; background:rgba(120,86,255,0.15); border:1.5px solid rgba(120,86,255,0.6); color:#5b3fd4; font-weight:700; cursor:pointer; font-family:inherit; }
+  .lm-btn-standup { font-size:9px; padding:3px 7px; border-radius:99px; background:rgba(0,0,0,0.07); border:1px solid rgba(0,0,0,0.18); color:#1f2023; cursor:pointer; font-family:inherit; font-weight:600; }
+  .lm-footer-time { font-size:13px; font-weight:700; color:#1f2023; font-variant-numeric:tabular-nums; }
+  /* client badges light */
+  .lm-bc { font-size:9px; font-weight:700; padding:2px 7px; border-radius:99px; }
+  .lm-bc-purple { background:rgba(167,139,250,0.15); border:1px solid rgba(167,139,250,0.35); color:#5b3fb5; }
+  .lm-bc-sky { background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); color:#0369a1; }
+  .lm-bc-teal { background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.3); color:#0d6e4f; }
+  .lm-bc-orange { background:rgba(251,146,60,0.12); border:1px solid rgba(251,146,60,0.3); color:#b45309; }
+  .lm-bc-pink { background:rgba(244,114,182,0.12); border:1px solid rgba(244,114,182,0.3); color:#9d174d; }
+  .lm-bc-yellow { background:rgba(250,204,21,0.12); border:1px solid rgba(250,204,21,0.35); color:#854d0e; }
+  .lm-bc-indigo { background:rgba(99,102,241,0.12); border:1px solid rgba(99,102,241,0.3); color:#3730a3; }
+  .lm-bc-cyan { background:rgba(20,184,166,0.12); border:1px solid rgba(20,184,166,0.3); color:#0f766e; }
+  .lm-bc-lime { background:rgba(132,204,22,0.1); border:1px solid rgba(132,204,22,0.3); color:#3f6212; }
+  .lm-bc-red { background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.25); color:#991b1b; }
+  .lm-bc-amber { background:rgba(234,179,8,0.12); border:1px solid rgba(234,179,8,0.3); color:#854d0e; }
+  .lm-bc-violet { background:rgba(168,85,247,0.12); border:1px solid rgba(168,85,247,0.3); color:#6b21a8; }
+  .lm-bc-green { background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.25); color:#15803d; }
+  .lm-bc-rose { background:rgba(236,72,153,0.12); border:1px solid rgba(236,72,153,0.3); color:#9d174d; }
+  .lm-bc-aqua { background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#0e7490; }
+  .lm-bc-gold { background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.3); color:#92400e; }
+  .lm-bc-lavender { background:rgba(139,92,246,0.12); border:1px solid rgba(139,92,246,0.3); color:#5b21b6; }
+  .lm-bc-emerald { background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); color:#065f46; }
+  .lm-bc-coral { background:rgba(249,115,22,0.12); border:1px solid rgba(249,115,22,0.3); color:#9a3412; }
+  .lm-bc-blue { background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.3); color:#1e40af; }
+  /* dropdowns */
+  .lm-fm { background:#F5F2F2; border:1px solid rgba(0,0,0,0.1); border-radius:12px; overflow:hidden; min-width:210px; box-shadow:0 8px 28px rgba(0,0,0,0.12); font-family:system-ui,-apple-system,sans-serif; }
+  .lm-fm-group { padding:4px 0; }
+  .lm-fm-group+.lm-fm-group { border-top:1px solid rgba(0,0,0,0.07); }
+  .lm-fm-item { display:flex; align-items:center; gap:9px; padding:7px 13px; font-size:11px; color:#1f2023; cursor:pointer; font-family:inherit; border:none; background:none; width:100%; text-align:left; }
+  .lm-fm-icon { font-size:12px; color:rgba(0,0,0,0.4); width:16px; text-align:center; flex-shrink:0; }
+  .lm-fm-item.danger { color:rgba(180,40,40,0.85); }
+  .lm-fm-item.danger .lm-fm-icon { color:rgba(180,40,40,0.4); }
+  .lm-hdd { background:#F5F2F2; border:1px solid rgba(0,0,0,0.1); border-radius:12px; overflow:hidden; min-width:155px; box-shadow:0 8px 28px rgba(0,0,0,0.12); font-family:system-ui,-apple-system,sans-serif; padding:4px 0; }
+  .lm-hdd-item { display:flex; align-items:center; gap:10px; padding:7px 13px; font-size:11px; color:rgba(0,0,0,0.45); cursor:pointer; }
+  .lm-hdd-item.active { color:#1f2023; font-weight:600; }
+  /* history */
+  .lm-hist-header { display:flex; align-items:center; justify-content:space-between; padding:8px 14px 6px; border-bottom:1px solid rgba(0,0,0,0.06); position:relative; z-index:1; }
+  .lm-hist-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(0,0,0,0.35); text-transform:uppercase; }
+  .lm-hist-total { font-size:10px; font-weight:700; color:rgba(0,0,0,0.55); }
+  .lm-hist-entry { padding:7px 14px; border-top:1px solid rgba(0,0,0,0.06); position:relative; z-index:1; }
+  .lm-hist-row1 { display:flex; align-items:center; gap:6px; margin-bottom:2px; }
+  .lm-hist-name { font-size:11px; font-weight:600; flex:1; color:#1f2023; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lm-hist-time { font-size:10px; font-weight:600; color:rgba(0,0,0,0.45); font-variant-numeric:tabular-nums; }
+  .lm-hist-dots { font-size:12px; color:rgba(0,0,0,0.2); cursor:pointer; }
+  .lm-hist-desc { font-size:9px; color:rgba(0,0,0,0.4); margin-bottom:2px; }
+  .lm-pill-sent { font-size:9px; font-weight:700; padding:2px 6px; border-radius:99px; background:rgba(120,86,255,0.12); border:1px solid rgba(120,86,255,0.3); color:#5b3fd4; }
+  /* settings */
+  .lm-settings-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(0,0,0,0.3); text-transform:uppercase; padding:10px 14px 3px; position:relative; z-index:1; }
+  .lm-settings-row { display:flex; align-items:center; gap:8px; padding:8px 14px; border-bottom:1px solid rgba(0,0,0,0.06); position:relative; z-index:1; }
+  .lm-settings-row-label { font-size:11px; font-weight:600; color:#1f2023; }
+  .lm-settings-row-sub { font-size:9px; color:rgba(0,0,0,0.4); margin-top:1px; }
+  .lm-settings-connected { font-size:9px; color:#0d6e4f; margin-top:1px; }
+  .lm-connect-btn { font-size:9px; padding:3px 8px; border-radius:99px; background:rgba(120,86,255,0.1); border:1px solid rgba(120,86,255,0.35); color:#5b3fd4; cursor:pointer; font-family:inherit; font-weight:600; }
+  .lm-disconnect-btn { font-size:9px; padding:3px 8px; border-radius:99px; background:rgba(0,0,0,0.05); border:1px solid rgba(0,0,0,0.12); color:rgba(0,0,0,0.45); cursor:pointer; font-family:inherit; }
+  .lm-settings-input { flex:1; background:rgba(0,0,0,0.04); border:1px solid rgba(0,0,0,0.1); border-radius:99px; padding:4px 10px; font-size:10px; color:#1f2023; font-family:inherit; outline:none; }
+  .lm-save-btn { font-size:9px; padding:3px 8px; border-radius:99px; background:rgba(0,0,0,0.06); border:1px solid rgba(0,0,0,0.14); color:rgba(0,0,0,0.55); cursor:pointer; font-family:inherit; font-weight:600; }
+  .lm-divider { border:none; border-top:1px solid rgba(0,0,0,0.07); margin:4px 0; }
+  .lm-toggle-wrap { display:flex; align-items:center; gap:10px; padding:8px 14px; position:relative; z-index:1; }
+  .lm-toggle-title { font-size:11px; font-weight:600; color:#1f2023; margin-bottom:2px; }
+  .lm-toggle-desc { font-size:9px; color:rgba(0,0,0,0.4); line-height:1.4; }
+  .lm-toggle-switch { width:28px; height:16px; border-radius:99px; background:rgba(0,0,0,0.1); border:1px solid rgba(0,0,0,0.15); position:relative; cursor:pointer; flex-shrink:0; }
+  .lm-toggle-knob { width:10px; height:10px; border-radius:50%; background:rgba(0,0,0,0.3); position:absolute; top:2px; left:2px; }
+  /* bulk/standup */
+  .lm-back-row { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid rgba(0,0,0,0.07); position:relative; z-index:1; }
+  .lm-back-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(0,0,0,0.35); text-transform:uppercase; }
+  .lm-bulk-count { font-size:10px; color:#5b3fd4; font-weight:600; }
+  .lm-bulk-section { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(0,0,0,0.35); text-transform:uppercase; padding:8px 14px 4px; position:relative; z-index:1; }
+  .lm-bulk-entry { padding:8px 14px; border-top:1px solid rgba(0,0,0,0.06); display:flex; flex-direction:column; gap:5px; position:relative; z-index:1; }
+  .lm-bulk-top { display:flex; align-items:center; gap:7px; }
+  .lm-checkbox { width:16px; height:16px; border-radius:4px; border:1.5px solid rgba(0,0,0,0.2); background:rgba(0,0,0,0.04); flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .lm-checkbox.checked { background:rgba(120,86,255,0.15); border-color:rgba(120,86,255,0.5); }
+  .lm-checkbox.checked::after { content:'✓'; font-size:9px; color:#5b3fd4; font-weight:700; }
+  .lm-bulk-name { font-size:12px; font-weight:600; flex:1; color:#1f2023; }
+  .lm-bulk-time { font-size:11px; font-weight:600; color:rgba(0,0,0,0.45); font-variant-numeric:tabular-nums; }
+  .lm-bulk-footer { display:flex; align-items:center; justify-content:space-between; padding:9px 14px; border-top:1px solid rgba(0,0,0,0.07); position:relative; z-index:1; }
+  .lm-bulk-footer-label { font-size:9px; font-weight:700; letter-spacing:0.06em; color:rgba(0,0,0,0.35); text-transform:uppercase; }
+  .lm-standup-section { border-bottom:1px solid rgba(0,0,0,0.06); padding:9px 14px 10px; position:relative; z-index:1; }
+  .lm-standup-header { display:flex; align-items:center; gap:7px; margin-bottom:7px; }
+  .lm-standup-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(0,0,0,0.35); text-transform:uppercase; flex:1; }
+  .lm-standup-source { font-size:8px; color:rgba(0,0,0,0.25); font-weight:600; letter-spacing:0.04em; }
+  .lm-standup-item { display:flex; align-items:center; gap:8px; background:rgba(0,0,0,0.04); border:1px solid rgba(0,0,0,0.08); border-radius:8px; padding:7px 10px; margin-bottom:5px; }
+  .lm-standup-text { font-size:11px; color:#1f2023; flex:1; }
+  .lm-standup-add { display:flex; align-items:center; justify-content:center; border:1px dashed rgba(0,0,0,0.15); border-radius:8px; padding:7px 10px; cursor:pointer; }
+  .lm-standup-add-text { font-size:11px; color:rgba(0,0,0,0.3); }
+  .lm-standup-footer { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-top:1px solid rgba(0,0,0,0.07); position:relative; z-index:1; }
+  .lm-standup-channel { font-size:9px; color:rgba(0,0,0,0.3); font-weight:600; letter-spacing:0.03em; }
+  .lm-btn-slack { font-size:9px; padding:3px 7px; border-radius:99px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.35); color:#1d4ed8; cursor:pointer; font-family:inherit; font-weight:600; }
+  /* weekly */
+  .lm-weekly-nav { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid rgba(0,0,0,0.07); position:relative; z-index:1; }
+  .lm-weekly-nav-btn { width:22px; height:22px; border-radius:50%; background:rgba(0,0,0,0.06); border:1px solid rgba(0,0,0,0.1); color:rgba(0,0,0,0.45); font-size:11px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .lm-weekly-nav-label { font-size:11px; font-weight:500; color:#1f2023; }
+  .lm-weekly-total { padding:10px 14px 6px; display:flex; align-items:baseline; justify-content:space-between; position:relative; z-index:1; }
+  .lm-weekly-total-label { font-size:9px; font-weight:700; letter-spacing:0.08em; color:rgba(0,0,0,0.35); text-transform:uppercase; }
+  .lm-weekly-total-val { font-size:13px; font-weight:600; color:#1f2023; }
+  .lm-weekly-days { padding:4px 14px 10px; display:flex; flex-direction:column; gap:6px; position:relative; z-index:1; }
+  .lm-weekly-day-row { display:flex; align-items:center; gap:8px; }
+  .lm-weekly-day-label { font-size:9px; font-weight:500; color:rgba(0,0,0,0.4); width:22px; flex-shrink:0; }
+  .lm-weekly-day-label.today { color:#5b3fd4; font-weight:700; }
+  .lm-bar-track { flex:1; height:5px; background:rgba(0,0,0,0.08); border-radius:99px; overflow:hidden; }
+  .lm-bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,rgba(120,86,255,0.5),rgba(180,130,255,0.35)); }
+  .lm-bar-fill.today { background:linear-gradient(90deg,rgba(120,86,255,0.7),rgba(180,130,255,0.5)); }
+  .lm-weekly-day-time { font-size:9px; color:rgba(0,0,0,0.4); width:32px; text-align:right; flex-shrink:0; }
+  .lm-weekly-day-time.today { color:#5b3fd4; font-weight:600; }
+  /* notif popup */
+  .lm-notif-popup { width:280px; background:#F5F2F2; border-radius:12px; overflow:hidden; border:1px solid rgba(0,0,0,0.1); box-shadow:0 4px 20px rgba(0,0,0,0.1); font-family:system-ui,-apple-system,sans-serif; }
+  .lm-notif-header { display:flex; align-items:center; gap:8px; padding:10px 12px 8px; border-bottom:1px solid rgba(0,0,0,0.07); }
+  .lm-notif-dot-purple { width:6px; height:6px; border-radius:50%; background:#7856ff; flex-shrink:0; }
+  .lm-notif-dot-red { width:6px; height:6px; border-radius:50%; background:#dc2626; flex-shrink:0; animation:lm-pulse 1.2s infinite; }
+  .lm-notif-label { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:rgba(0,0,0,0.4); flex:1; }
+  .lm-notif-close { font-size:14px; color:rgba(0,0,0,0.3); background:none; border:none; cursor:pointer; }
+  .lm-notif-body { padding:12px; }
+  .lm-notif-name { font-size:13px; font-weight:600; color:#1f2023; margin-bottom:3px; }
+  .lm-notif-desc { font-size:11px; color:rgba(0,0,0,0.45); margin-bottom:10px; }
+  .lm-notif-divider { height:1px; background:rgba(0,0,0,0.08); margin-bottom:8px; }
+  .lm-notif-time { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:rgba(0,0,0,0.35); }
+  .lm-btn-start { width:100%; margin-top:10px; padding:7px; border-radius:8px; background:rgba(120,86,255,0.12); border:1px solid rgba(120,86,255,0.35); color:#5b3fd4; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
+  /* notes */
+  .lm-notes { font-size:10px; color:rgba(0,0,0,0.35); font-family:monospace; line-height:1.8; margin-top:12px; padding:0 24px; }
+  .lm-section { margin-bottom:48px; padding:0 24px; }
+  .lm-section-title { font-size:11px; font-weight:700; color:rgba(0,0,0,0.35); font-family:monospace; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:16px; padding-bottom:6px; border-bottom:1px solid rgba(0,0,0,0.08); }
+</style>
+
+<div class="lm-wrap" style="flex-direction:column;gap:0;">
+
+<!-- LM SECTION 1: TIMER -->
+<div class="lm-section">
+  <div class="lm-section-title">1. Timer Tab</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+
+    <div class="lm-col">
+      <div class="lm-label">1.1 Today tab</div>
+      <div class="lm-card">
+        <div class="lm-header">
+          <span class="lm-title">Timer</span>
+          <div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(0,0,0,0.06);position:relative;z-index:1;">
+          <div style="display:flex;"><button class="lm-subtab active">Today</button><button class="lm-subtab">Tomorrow</button><button class="lm-subtab">Later</button></div>
+          <button class="lm-add">+</button>
+        </div>
+        <div class="lm-entry running">
+          <button class="lm-play running"><div class="lm-pause"><div class="lm-pause-bar"></div><div class="lm-pause-bar"></div></div></button>
+          <div class="lm-body">
+            <div class="lm-badges"><div class="lm-pulse"></div><span class="lm-bc lm-bc-sky">MIJ</span><span class="lm-jira-key">DSM-93</span></div>
+            <div class="lm-name running">MIJ Jun 26</div>
+            <div class="lm-desc">B2B email redesign</div>
+          </div>
+          <div class="lm-right"><span class="lm-time running">03:12:44</span><span class="lm-dots">···</span></div>
+        </div>
+        <div class="lm-entry">
+          <button class="lm-play"><div class="lm-play-icon"></div></button>
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-bc lm-bc-purple">Tadeáš</span><span class="lm-jira-key">DSM-107</span></div>
+            <div class="lm-name">Tadeáš Jun 26</div>
+            <div class="lm-desc">Sign-up form adjustments</div>
+          </div>
+          <div class="lm-right"><span class="lm-time">01:14:00</span><span class="lm-dots">···</span></div>
+        </div>
+        <div class="lm-entry" style="padding-bottom:10px;">
+          <button class="lm-play"><div class="lm-play-icon"></div></button>
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-bc lm-bc-teal">Krekry</span><span class="lm-jira-key">DSM-100</span></div>
+            <div class="lm-name">Krekry Jun 26</div>
+            <div class="lm-desc">Browse abandonment flow</div>
+          </div>
+          <div class="lm-right"><span class="lm-time">00:32:00</span><span class="lm-dots">···</span></div>
+        </div>
+        <div class="lm-entry">
+          <button class="lm-play"><div class="lm-play-icon"></div></button>
+          <div class="lm-body">
+            <div class="lm-badges"><button class="lm-btn-join">▶ Join meeting · 3:45 PM</button></div>
+            <div class="lm-name">Design Review</div>
+            <div class="lm-desc">Weekly sync with design team</div>
+          </div>
+          <div class="lm-right"><span class="lm-time">00:00:00</span><span class="lm-dots">···</span></div>
+        </div>
+        <div class="lm-entry" style="padding-bottom:10px;">
+          <button class="lm-play"><div class="lm-play-icon"></div></button>
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-b-meeting">Meeting</span></div>
+            <div class="lm-name">Coffee with Sarah</div>
+            <div class="lm-desc">Informal catch-up</div>
+          </div>
+          <div class="lm-right"><span class="lm-time">00:00:00</span><span class="lm-dots">···</span></div>
+        </div>
+        <div class="lm-footer">
+          <span class="lm-footer-label">Total today</span>
+          <div class="lm-footer-right"><button class="lm-btn-jira">↑ Jira</button><button class="lm-btn-standup">Standup</button><span class="lm-footer-time">4h 58m</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lm-col">
+      <div class="lm-label">1.2 Tomorrow tab</div>
+      <div class="lm-card">
+        <div class="lm-header"><span class="lm-title">Timer</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(0,0,0,0.06);position:relative;z-index:1;">
+          <div style="display:flex;"><button class="lm-subtab">Today</button><button class="lm-subtab active">Tomorrow</button><button class="lm-subtab">Later</button></div>
+          <button class="lm-add">+</button>
+        </div>
+        <div class="lm-entry">
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-bc lm-bc-orange">Internal</span></div>
+            <div class="lm-name">Brand refresh kickoff</div>
+            <div class="lm-desc">Competitor analysis prep</div>
+          </div>
+          <div class="lm-right"><span class="lm-dots">···</span></div>
+        </div>
+        <div class="lm-entry" style="padding-bottom:10px;">
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-bc lm-bc-pink">Kintsugi</span><span class="lm-jira-key">DSM-104</span></div>
+            <div class="lm-name">Kintsugi Jun 27</div>
+            <div class="lm-desc">PP, RPL flows review</div>
+          </div>
+          <div class="lm-right"><span class="lm-dots">···</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lm-col">
+      <div class="lm-label">1.3 Later tab</div>
+      <div class="lm-card">
+        <div class="lm-header"><span class="lm-title">Timer</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(0,0,0,0.06);position:relative;z-index:1;">
+          <div style="display:flex;"><button class="lm-subtab">Today</button><button class="lm-subtab">Tomorrow</button><button class="lm-subtab active">Later</button></div>
+          <button class="lm-add">+</button>
+        </div>
+        <div class="lm-entry">
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-bc lm-bc-indigo">Internal</span></div>
+            <div class="lm-name">Brand refresh research</div>
+            <div class="lm-desc">Competitor analysis</div>
+          </div>
+          <div class="lm-right"><span class="lm-dots">···</span></div>
+        </div>
+        <div class="lm-entry" style="padding-bottom:10px;">
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-jira-key">DSM-105</span></div>
+            <div class="lm-name">Q3 planning doc</div>
+            <div class="lm-desc">Draft OKRs for all clients</div>
+          </div>
+          <div class="lm-right"><span class="lm-dots">···</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- LM SECTION 1B: GROUPED JIRA CARDS -->
+<div class="lm-section">
+  <div class="lm-section-title">1b. Grouped Jira Cards</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+
+    <div class="lm-col">
+      <div class="lm-label">1b.1 Multi-entry group — expanded</div>
+      <div class="lm-card">
+        <div class="lm-jgroup">
+          <div class="lm-jgroup-header">
+            <button class="lm-jgroup-chevron">▼</button>
+            <div class="lm-jgroup-body">
+              <div class="lm-badges"><span class="lm-bc lm-bc-teal">Kintsugi</span><span class="lm-jira-key">DSM-113</span></div>
+              <div class="lm-jgroup-name">Kintsugi Jul 26</div>
+            </div>
+            <span class="lm-jgroup-total">04:18:22</span>
+          </div>
+          <div class="lm-jentry running">
+            <button class="lm-play running"><div class="lm-pause"><div class="lm-pause-bar"></div><div class="lm-pause-bar"></div></div></button>
+            <span class="lm-jentry-desc running">EN basic flows - check</span>
+            <span class="lm-jentry-time running">01:53:05</span>
+            <span class="lm-jentry-dots">···</span>
+          </div>
+          <div class="lm-jentry">
+            <button class="lm-play"><div class="lm-play-icon"></div></button>
+            <span class="lm-jentry-desc">Replenishment flow review</span>
+            <span class="lm-jentry-time">01:32:00</span>
+            <span class="lm-jentry-dots">···</span>
+          </div>
+          <div class="lm-jentry">
+            <button class="lm-play"><div class="lm-play-icon"></div></button>
+            <span class="lm-jentry-desc">Review flows - final QA</span>
+            <span class="lm-jentry-time">00:53:17</span>
+            <span class="lm-jentry-dots">···</span>
+          </div>
+          <div class="lm-jentry" style="align-items:flex-start;">
+            <button class="lm-play"><div class="lm-play-icon"></div></button>
+            <div style="flex:1;min-width:0;">
+              <div style="margin-bottom:3px;"><button class="lm-btn-join">▶ Join meeting · 4:30 PM</button></div>
+              <div class="lm-jentry-desc" style="flex:none;">Client sync call</div>
+            </div>
+            <span class="lm-jentry-time">00:00:00</span>
+            <span class="lm-jentry-dots">···</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lm-col">
+      <div class="lm-label">1b.2 Multi-entry group — collapsed</div>
+      <div class="lm-card">
+        <div class="lm-jgroup">
+          <div class="lm-jgroup-header">
+            <button class="lm-jgroup-chevron">▶</button>
+            <div class="lm-jgroup-body">
+              <div class="lm-badges"><span class="lm-bc lm-bc-teal">Kintsugi</span><span class="lm-jira-key">DSM-113</span></div>
+              <div class="lm-jgroup-name">Kintsugi Jul 26</div>
+            </div>
+            <span class="lm-jgroup-total">04:18:22</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lm-col">
+      <div class="lm-label">1b.3 Single-entry Jira task (no grouping)</div>
+      <div class="lm-card">
+        <div class="lm-entry">
+          <button class="lm-play"><div class="lm-play-icon"></div></button>
+          <div class="lm-body">
+            <div class="lm-badges"><span class="lm-bc lm-bc-purple">Tadeáš</span><span class="lm-jira-key">DSM-107</span></div>
+            <div class="lm-name">Tadeáš Jul 26</div>
+            <div class="lm-desc">Sign-up form adjustments</div>
+          </div>
+          <div class="lm-right"><span class="lm-time">00:41:20</span><span class="lm-dots">···</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- LM SECTION 2: HISTORY -->
+<div class="lm-section">
+  <div class="lm-section-title">2. History Tab</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">2.1 History</div>
+      <div class="lm-card">
+        <div class="lm-header"><span class="lm-title" style="cursor:pointer;display:flex;align-items:center;gap:5px;"><span style="font-size:10px;color:rgba(0,0,0,0.35);">‹</span> History</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div style="position:relative;z-index:1;">
+          <div class="lm-hist-header">
+            <span class="lm-hist-label">Today — Jun 10</span>
+            <div style="display:flex;gap:5px;align-items:center;"><button class="lm-btn-jira">↑ Jira</button><span class="lm-hist-total">4h 24m</span></div>
+          </div>
+          <div class="lm-hist-entry">
+            <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;"><span class="lm-bc lm-bc-sky">MIJ</span><span class="lm-jira-key">DSM-93</span></div>
+            <div class="lm-hist-row1"><span class="lm-hist-name">MIJ Jun 26</span><span class="lm-pill-sent">✓ sent</span><span class="lm-hist-time">03:12:44</span><span class="lm-hist-dots">···</span></div>
+            <div class="lm-hist-desc">B2B email redesign</div>
+          </div>
+          <div class="lm-hist-entry">
+            <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;"><span class="lm-jira-key">AIP25-10</span></div>
+            <div class="lm-hist-row1"><span class="lm-hist-name">Internal Meetings</span><span class="lm-hist-time">00:45:12</span><span class="lm-hist-dots">···</span></div>
+            <div class="lm-hist-desc">PM meeting recap</div>
+          </div>
+          <div class="lm-hist-header" style="margin-top:4px;">
+            <span class="lm-hist-label">Yesterday — Jun 9</span>
+            <div style="display:flex;gap:5px;align-items:center;"><button class="lm-btn-jira">↑ Jira</button><span class="lm-hist-total">6h 10m</span></div>
+          </div>
+          <div class="lm-hist-entry" style="padding-bottom:4px;">
+            <div style="display:flex;gap:4px;align-items:center;margin-bottom:3px;"><span class="lm-bc lm-bc-teal">Krekry</span><span class="lm-jira-key">DSM-100</span></div>
+            <div class="lm-hist-row1"><span class="lm-hist-name">Krekry Jun 26</span><span class="lm-pill-sent">✓ sent</span><span class="lm-hist-time">01:27:05</span><span class="lm-hist-dots">···</span></div>
+            <div class="lm-hist-desc">Browse abandonment flow</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LM SECTION 3: WEEKLY -->
+<div class="lm-section">
+  <div class="lm-section-title">3. Weekly Tab</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">3.1 Weekly</div>
+      <div class="lm-card">
+        <div class="lm-header"><span class="lm-title" style="cursor:pointer;display:flex;align-items:center;gap:5px;"><span style="font-size:10px;color:rgba(0,0,0,0.35);">‹</span> Weekly</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div style="position:relative;z-index:1;">
+          <div class="lm-weekly-nav"><button class="lm-weekly-nav-btn">‹</button><span class="lm-weekly-nav-label">Jun 3 – Jun 9, 2026</span><button class="lm-weekly-nav-btn">›</button></div>
+          <div class="lm-weekly-total"><span class="lm-weekly-total-label">This week</span><span class="lm-weekly-total-val">28h 14m</span></div>
+          <div class="lm-weekly-days">
+            <div class="lm-weekly-day-row"><span class="lm-weekly-day-label">Mon</span><div class="lm-bar-track"><div class="lm-bar-fill" style="width:80%;"></div></div><span class="lm-weekly-day-time">6:24</span></div>
+            <div class="lm-weekly-day-row"><span class="lm-weekly-day-label">Tue</span><div class="lm-bar-track"><div class="lm-bar-fill" style="width:60%;"></div></div><span class="lm-weekly-day-time">4:48</span></div>
+            <div class="lm-weekly-day-row"><span class="lm-weekly-day-label today">Wed</span><div class="lm-bar-track"><div class="lm-bar-fill today" style="width:55%;"></div></div><span class="lm-weekly-day-time today">4:24</span></div>
+            <div class="lm-weekly-day-row"><span class="lm-weekly-day-label">Thu</span><div class="lm-bar-track"><div class="lm-bar-fill" style="width:90%;"></div></div><span class="lm-weekly-day-time">7:12</span></div>
+            <div class="lm-weekly-day-row"><span class="lm-weekly-day-label">Fri</span><div class="lm-bar-track"><div class="lm-bar-fill" style="width:70%;"></div></div><span class="lm-weekly-day-time">5:36</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LM SECTION 4: SEND TO JIRA -->
+<div class="lm-section">
+  <div class="lm-section-title">4. Send to Jira</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">4.1 Send to Jira</div>
+      <div class="lm-card">
+        <div class="lm-header"><span class="lm-title">Timer</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div class="lm-back-row" style="position:relative;z-index:1;"><span class="lm-back-label">‹ Timer</span><span class="lm-bulk-count">2 selected · 1h 6m</span></div>
+        <div class="lm-bulk-section">Today</div>
+        <div class="lm-bulk-entry" style="border-top:none;">
+          <div class="lm-bulk-top"><div class="lm-checkbox checked"></div><span class="lm-bulk-name">Tadeáš Jun 26</span><span class="lm-bulk-time">00:28:24</span></div>
+          <div style="padding-left:23px;font-size:10px;color:rgba(0,0,0,0.45);margin-bottom:3px;">CA + CHA content adjustments</div>
+          <div style="display:flex;gap:5px;padding-left:23px;"><span style="font-size:8px;font-weight:700;padding:2px 5px;border-radius:99px;background:rgba(0,0,0,0.06);border:1px solid rgba(0,0,0,0.1);color:rgba(0,0,0,0.45);">DSM-107</span><span style="font-size:8px;font-weight:600;padding:2px 6px;border-radius:99px;border:1px solid rgba(0,0,0,0.1);color:rgba(0,0,0,0.35);">10.06.2026</span></div>
+        </div>
+        <div class="lm-bulk-entry">
+          <div class="lm-bulk-top"><div class="lm-checkbox checked"></div><span class="lm-bulk-name">MIJ Jun 26</span><span class="lm-bulk-time">00:38:09</span></div>
+          <div style="padding-left:23px;font-size:10px;color:rgba(180,40,40,0.6);font-style:italic;margin-bottom:3px;">Add description...</div>
+          <div style="display:flex;gap:5px;padding-left:23px;"><span style="font-size:8px;font-weight:700;padding:2px 5px;border-radius:99px;background:rgba(0,0,0,0.06);border:1px solid rgba(0,0,0,0.1);color:rgba(0,0,0,0.45);">DSM-93</span></div>
+        </div>
+        <div class="lm-bulk-footer">
+          <span class="lm-bulk-footer-label">2 selected · 1h 6m</span>
+          <button class="lm-btn-jira">↑ Send to Jira</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LM SECTION 5: STANDUP -->
+<div class="lm-section">
+  <div class="lm-section-title">5. Slack Standup</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">5.1 Standup</div>
+      <div class="lm-card">
+        <div class="lm-header"><span class="lm-title">Timer</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div class="lm-back-row" style="position:relative;z-index:1;"><span class="lm-back-label">‹ Timer</span><span style="font-size:9px;font-weight:600;color:rgba(0,0,0,0.35);letter-spacing:0.04em;">#ag_standups</span></div>
+        <div style="position:relative;z-index:1;">
+          <div class="lm-standup-section">
+            <div class="lm-standup-header"><span style="font-size:13px;">🚀</span><span class="lm-standup-label">I accomplished</span><span class="lm-standup-source">auto-filled from yesterday</span></div>
+            <div class="lm-standup-item"><div class="lm-checkbox checked"></div><span class="lm-standup-text">Internal Projects - Emailing Team Weekly Sync</span></div>
+            <div class="lm-standup-item"><div class="lm-checkbox checked"></div><span class="lm-standup-text">Tadeáš - Sign-up form adjustments</span></div>
+            <div class="lm-standup-add"><span class="lm-standup-add-text">+ Add task</span></div>
+          </div>
+          <div class="lm-standup-section">
+            <div class="lm-standup-header"><span style="font-size:13px;">⏩</span><span class="lm-standup-label">I will work on</span><span class="lm-standup-source">auto-filled from today</span></div>
+            <div class="lm-standup-item"><div class="lm-checkbox checked"></div><span class="lm-standup-text">Krekry - Browse abandonment flow</span></div>
+            <div class="lm-standup-item"><div class="lm-checkbox checked"></div><span class="lm-standup-text">MIJ - B2B email redesign</span></div>
+            <div class="lm-standup-add"><span class="lm-standup-add-text">+ Add task</span></div>
+          </div>
+          <div class="lm-standup-section" style="border-bottom:none;">
+            <div class="lm-standup-header"><span style="font-size:13px;">🚨</span><span class="lm-standup-label">Possible problems</span></div>
+            <div style="background:rgba(0,0,0,0.04);border:1px solid rgba(0,0,0,0.08);border-radius:10px;padding:8px 10px;font-size:11px;color:rgba(0,0,0,0.25);font-style:italic;">Optional</div>
+          </div>
+        </div>
+        <div class="lm-standup-footer"><span class="lm-standup-channel">#ag_standups</span><button class="lm-btn-slack">↑ Send to Slack</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LM SECTION 6: SETTINGS -->
+<div class="lm-section">
+  <div class="lm-section-title">6. Settings</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">6.1 Settings — with theme toggle</div>
+      <div class="lm-card">
+        <div class="lm-header"><span class="lm-title">Timer</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;align-items:center;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div class="lm-back-row" style="position:relative;z-index:1;"><span class="lm-back-label">‹ Timer</span><span style="font-size:9px;font-weight:700;letter-spacing:0.08em;color:rgba(0,0,0,0.35);text-transform:uppercase;">Settings</span></div>
+        <div style="position:relative;z-index:1;">
+          <div class="lm-settings-label">Connections</div>
+          <div class="lm-settings-row"><div style="flex:1;"><div class="lm-settings-row-label">Jira</div><div class="lm-settings-connected">✓ lucia@digismoothie.com</div></div><button class="lm-disconnect-btn">Disconnect</button></div>
+          <div class="lm-settings-row"><div style="flex:1;"><div class="lm-settings-row-label">Google Calendar</div><div class="lm-settings-row-sub">Sync meetings as tasks at midnight.</div></div><button class="lm-connect-btn">Connect</button></div>
+          <hr class="lm-divider">
+          <div class="lm-settings-label">Slack Standup</div>
+          <div class="lm-settings-row"><span class="lm-settings-row-sub" style="flex:0 0 56px;">Channel</span><input class="lm-settings-input" value="#ag_standups" /><button class="lm-save-btn">Save</button></div>
+          <hr class="lm-divider">
+          <div class="lm-settings-label">Timer</div>
+          <div class="lm-toggle-wrap"><div style="flex:1;"><div class="lm-toggle-title">Keep tasks until manually removed</div><div class="lm-toggle-desc">Completed tasks won't clear at midnight.</div></div><div class="lm-toggle-switch"><div class="lm-toggle-knob"></div></div></div>
+          <hr class="lm-divider">
+          <div class="lm-settings-label">Appearance</div>
+          <div class="lm-settings-row">
+            <div style="flex:1;"><div class="lm-settings-row-label">Theme</div><div class="lm-settings-row-sub">Switch between dark and light mode.</div></div>
+            <div style="display:flex;background:rgba(0,0,0,0.06);border:1px solid rgba(0,0,0,0.1);border-radius:99px;padding:2px;gap:1px;">
+              <button style="font-size:9px;padding:3px 9px;border-radius:99px;background:none;border:none;color:rgba(0,0,0,0.4);font-family:inherit;cursor:pointer;">Dark</button>
+              <button style="font-size:9px;padding:3px 9px;border-radius:99px;background:rgba(120,86,255,0.15);border:1px solid rgba(120,86,255,0.3);color:#5b3fd4;font-family:inherit;cursor:pointer;font-weight:600;">Light</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LM SECTION 7: NAV DROPDOWN -->
+<div class="lm-section">
+  <div class="lm-section-title">7. Navigation — Hamburger Dropdown</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">Timer active</div>
+      <div class="lm-hdd">
+        <div class="lm-hdd-item active"><span style="width:16px;display:flex;align-items:center;justify-content:center;font-size:8px;color:rgba(0,0,0,0.6);">▶</span> Timer</div>
+        <div class="lm-hdd-item"><span style="width:16px;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(0,0,0,0.3);line-height:1;">≡</span> History</div>
+        <div class="lm-hdd-item"><span style="width:16px;display:flex;align-items:center;justify-content:center;"><span style="display:grid;grid-template-columns:1fr 1fr;gap:1.5px;width:7px;height:7px;"><span style="width:2.5px;height:2.5px;background:rgba(0,0,0,0.3);border-radius:0.5px;display:block;"></span><span style="width:2.5px;height:2.5px;background:rgba(0,0,0,0.3);border-radius:0.5px;display:block;"></span><span style="width:2.5px;height:2.5px;background:rgba(0,0,0,0.3);border-radius:0.5px;display:block;"></span><span style="width:2.5px;height:2.5px;background:rgba(0,0,0,0.3);border-radius:0.5px;display:block;"></span></span></span> Weekly</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LM SECTION 8: ENTRY ACTION SHEET (BOTTOM SHEET) -->
+<div class="lm-section">
+  <div class="lm-section-title">8. Entry Action Sheet — Bottom Sheet</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+
+    <!-- Today entry sheet -->
+    <div class="lm-col">
+      <div class="lm-label">8.1 Today entry — sheet open</div>
+      <div class="lm-card" style="position:relative;height:520px;overflow:hidden;">
+        <!-- Full timer header -->
+        <div class="lm-header"><span class="lm-title">Timer</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <!-- Sub-tabs -->
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(0,0,0,0.06);">
+          <div style="display:flex;"><button class="lm-subtab active">Today</button><button class="lm-subtab">Tomorrow</button><button class="lm-subtab">Later</button></div>
+          <button class="lm-add">+</button>
+        </div>
+        <!-- Entries (dimmed) -->
+        <div style="opacity:0.3;">
+          <div class="lm-entry"><button class="lm-play"><div class="lm-play-icon"></div></button><div class="lm-body"><div class="lm-badges"><span class="lm-bc lm-bc-sky">MIJ</span><span class="lm-jira-key">DSM-102</span></div><div class="lm-name">MIJ Jul 26</div><div class="lm-desc">Monthly report + analysis</div></div><div class="lm-right"><span class="lm-time">01:24:00</span><span class="lm-dots">···</span></div></div>
+          <div class="lm-entry"><button class="lm-play"><div class="lm-play-icon"></div></button><div class="lm-body"><div class="lm-badges"><span class="lm-bc lm-bc-teal">Kintsugi</span><span class="lm-jira-key">DSM-113</span></div><div class="lm-name">Kintsugi Jul 26</div><div class="lm-desc">EN flows implementation</div></div><div class="lm-right"><span class="lm-time">00:45:00</span><span class="lm-dots">···</span></div></div>
+          <div class="lm-entry" style="padding-bottom:8px;"><button class="lm-play"><div class="lm-play-icon"></div></button><div class="lm-body"><div class="lm-badges"><span class="lm-bc lm-bc-purple">Tadeáš</span><span class="lm-jira-key">DSM-107</span></div><div class="lm-name">Tadeáš Jul 26</div><div class="lm-desc">Sign-up form adjustments</div></div><div class="lm-right"><span class="lm-time">00:32:00</span><span class="lm-dots">···</span></div></div>
+        </div>
+        <!-- Footer (dimmed) -->
+        <div class="lm-footer" style="opacity:0.3;">
+          <span class="lm-footer-label">Total today</span>
+          <div class="lm-footer-right"><button class="lm-btn-jira">↑ Jira</button><button class="lm-btn-standup">Standup</button><span class="lm-footer-time">2h 41m</span></div>
+        </div>
+        <!-- Dim overlay (clickable to close) -->
+        <div style="position:absolute;inset:0;background:rgba(0,0,0,0.18);z-index:10;border-radius:20px;cursor:pointer;" title="Click to close"></div>
+        <!-- Sheet: fixed to bottom ~2/3, scrollable -->
+        <div style="position:absolute;bottom:0;left:0;right:0;max-height:68%;overflow-y:auto;scrollbar-width:none;background:#F5F2F2;border-radius:16px 16px 0 0;border-top:1px solid rgba(0,0,0,0.08);z-index:11;">
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item"><span class="lm-fm-icon">→</span> Move to Tomorrow</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">→</span> Move to Later</div>
+          </div>
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item"><span class="lm-fm-icon">⏱</span> Add time manually</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">✎</span> Edit tracked time</div>
+          </div>
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item"><span class="lm-fm-icon">↑</span> Send to Jira</div>
+          </div>
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item"><span class="lm-fm-icon">⌗</span> Change Jira link</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">✎</span> Edit description</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">★</span> Add to favourites</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">⧉</span> Duplicate as new task</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">✕</span> Remove from timer</div>
+          </div>
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item danger"><span class="lm-fm-icon">✕</span> Delete task</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:center;padding:11px 16px;font-size:12px;font-weight:600;color:rgba(0,0,0,0.35);cursor:pointer;">Cancel</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tomorrow entry sheet -->
+    <div class="lm-col">
+      <div class="lm-label">8.2 Tomorrow entry — sheet open</div>
+      <div class="lm-card" style="position:relative;height:360px;overflow:hidden;">
+        <div class="lm-header"><span class="lm-title">Timer</span><div style="display:flex;align-items:center;gap:10px;"><div class="lm-avatar">LD</div><button style="background:none;border:none;padding:3px;cursor:pointer;display:flex;flex-direction:column;gap:3.5px;"><span class="lm-hbar"></span><span class="lm-hbar"></span><span class="lm-hbar"></span></button></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(0,0,0,0.06);">
+          <div style="display:flex;"><button class="lm-subtab">Today</button><button class="lm-subtab active">Tomorrow</button><button class="lm-subtab">Later</button></div>
+          <button class="lm-add">+</button>
+        </div>
+        <div style="opacity:0.3;">
+          <div class="lm-entry" style="padding-bottom:8px;"><div class="lm-body"><div class="lm-badges"><span class="lm-bc lm-bc-purple">Tadeáš</span><span class="lm-jira-key">DSM-107</span></div><div class="lm-name">Tadeáš Jul 27</div><div class="lm-desc">Q3 brief planning</div></div><div class="lm-right"><span class="lm-dots">···</span></div></div>
+        </div>
+        <div style="position:absolute;inset:0;background:rgba(0,0,0,0.18);z-index:10;border-radius:20px;cursor:pointer;" title="Click to close"></div>
+        <div style="position:absolute;bottom:0;left:0;right:0;max-height:68%;overflow-y:auto;scrollbar-width:none;background:#F5F2F2;border-radius:16px 16px 0 0;border-top:1px solid rgba(0,0,0,0.08);z-index:11;">
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item"><span class="lm-fm-icon">←</span> Move to Today</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">→</span> Move to Later</div>
+          </div>
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item"><span class="lm-fm-icon">⌗</span> Change Jira link</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">✎</span> Edit description</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">★</span> Add to favourites</div>
+            <div class="lm-fm-item"><span class="lm-fm-icon">⧉</span> Duplicate as new task</div>
+          </div>
+          <div style="padding:4px 0;border-bottom:1px solid rgba(0,0,0,0.06);">
+            <div class="lm-fm-item danger"><span class="lm-fm-icon">✕</span> Delete task</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:center;padding:11px 16px;font-size:12px;font-weight:600;color:rgba(0,0,0,0.35);cursor:pointer;">Cancel</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- LM SECTION 9: MEETING NOTIFICATIONS -->
+<div class="lm-section">
+  <div class="lm-section-title">9. Meeting Popup Notifications</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">9.1 10-minute warning</div>
+      <div class="lm-notif-popup">
+        <div class="lm-notif-header"><div class="lm-notif-dot-purple"></div><span class="lm-notif-label">Upcoming meeting</span><button class="lm-notif-close">✕</button></div>
+        <div class="lm-notif-body">
+          <div class="lm-notif-name">Internal Meetings</div>
+          <div class="lm-notif-desc">PM Sync</div>
+          <div class="lm-notif-divider"></div>
+          <div class="lm-notif-time">Starts at 2:15 PM · in 10 minutes</div>
+        </div>
+      </div>
+    </div>
+    <div class="lm-col">
+      <div class="lm-label">9.2 1-minute warning</div>
+      <div class="lm-notif-popup">
+        <div class="lm-notif-header"><div class="lm-notif-dot-red"></div><span class="lm-notif-label">Starting now</span><button class="lm-notif-close">✕</button></div>
+        <div class="lm-notif-body">
+          <div class="lm-notif-name">Internal Meetings</div>
+          <div class="lm-notif-desc">PM Sync</div>
+          <button class="lm-btn-join" style="margin-bottom:10px;">▶ Join meeting · 2:15 PM</button>
+          <div class="lm-notif-divider"></div>
+          <div class="lm-notif-time">Starts at 2:15 PM · in 1 minute</div>
+          <button class="lm-btn-start">▶ Start tracking</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LM SECTION 9B: STANDUP REMINDER POPUP -->
+<div class="lm-section">
+  <div class="lm-section-title">9b. Standup Reminder Popup</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">9b.1 Standup reminder</div>
+      <div class="lm-notif-popup">
+        <div class="lm-notif-header"><div style="width:6px;height:6px;border-radius:50%;background:#1d4ed8;flex-shrink:0;"></div><span class="lm-notif-label">Standup reminder</span><button class="lm-notif-close">✕</button></div>
+        <div class="lm-notif-body">
+          <div class="lm-notif-name">Don't forget your standup</div>
+          <div class="lm-notif-desc">Your team is waiting in #ag_standups</div>
+          <div class="lm-notif-divider"></div>
+          <div class="lm-notif-time">Due by 11:00 AM</div>
+          <button class="lm-btn-start" style="background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);color:#1d4ed8;">↑ Send standup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="lm-notes" style="padding:0;margin-top:12px;">
+    Due by 11:00 AM. Reminder fires at 10:30 AM on weekdays if standup not yet sent.<br>
+    Blue dot, "↑ Send standup" button opens the app in the Slack Standup view.<br>
+    Auto-dismisses immediately when standup is sent. Resets at midnight.
+  </div>
+</div>
+
+<!-- LM SECTION 10: CLIENT BADGE PALETTE -->
+<div class="lm-section">
+  <div class="lm-section-title">10. Client Badge Palette — Light Mode</div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;max-width:500px;font-family:system-ui,-apple-system,sans-serif;">
+    <span class="lm-bc lm-bc-purple">0 purple</span><span class="lm-bc lm-bc-sky">1 sky</span><span class="lm-bc lm-bc-teal">2 teal</span><span class="lm-bc lm-bc-orange">3 orange</span><span class="lm-bc lm-bc-pink">4 pink</span><span class="lm-bc lm-bc-yellow">5 yellow</span><span class="lm-bc lm-bc-indigo">6 indigo</span><span class="lm-bc lm-bc-cyan">7 cyan</span><span class="lm-bc lm-bc-lime">8 lime</span><span class="lm-bc lm-bc-red">9 red</span><span class="lm-bc lm-bc-amber">10 amber</span><span class="lm-bc lm-bc-violet">11 violet</span><span class="lm-bc lm-bc-green">12 green</span><span class="lm-bc lm-bc-rose">13 rose</span><span class="lm-bc lm-bc-aqua">14 aqua</span><span class="lm-bc lm-bc-gold">15 gold</span><span class="lm-bc lm-bc-lavender">16 lavender</span><span class="lm-bc lm-bc-emerald">17 emerald</span><span class="lm-bc lm-bc-coral">18 coral</span><span class="lm-bc lm-bc-blue">19 blue</span>
+  </div>
+  <div class="lm-notes" style="padding:0;margin-top:12px;">
+    Light mode badge text uses the 700–800 range of each color for readability on light backgrounds.<br>
+    Jira key: plain dim text, rgba(0,0,0,0.4), fontWeight 500, no pill, no border.<br>
+    ✓ sent badge: purple-tinted (rgba(120,86,255,0.12) bg, #5b3fd4 text) instead of green.
+  </div>
+</div>
+
+<!-- LM SECTION 11: LOGIN -->
+<div class="lm-section">
+  <div class="lm-section-title">11. Login Screen</div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="lm-col">
+      <div class="lm-label">11.1 Login — light mode</div>
+      <div class="lm-card" style="width:300px;">
+        <div style="padding:32px 24px 24px;display:flex;flex-direction:column;align-items:center;position:relative;z-index:1;">
+          <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTA1NCIgaGVpZ2h0PSIyMjAiIHZpZXdCb3g9IjAgMCAxMDU0IDIyMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTU5LjAwMjcgMjIwQzg0LjI4MDQgMjIwIDEwNC43NzMgMTk5LjQ5OSAxMDQuNzczIDE3NC4yMTFDMTA0Ljc3MyAxNDguOTIzIDg0LjI4MTMgMTI4LjQyMyA1OS4wMDI3IDEyOC40MjNDMzMuNzI0MSAxMjguNDIzIDEzLjIzMjQgMTQ4LjkyMiAxMy4yMzI0IDE3NC4yMTFDMTMuMjMyNCAxOTkuNSAzMy43MjQxIDIyMCA1OS4wMDI3IDIyMFoiIGZpbGw9IiMxZjIwMjMiLz4KPHBhdGggZD0iTTU5LjAwMDQgMTE4LjA0OEM5MS41ODU5IDExOC4wNDggMTE4LjAwMSA5MS42MjI1IDExOC4wMDEgNTkuMDIzN0MxMTguMDAxIDI2LjQyNDkgOTEuNTg1OSAwIDU5LjAwMDQgMEMyNi40MTQ5IDAgMCAyNi40MjU3IDAgNTkuMDI0NkMwIDkxLjYyMzQgMjYuNDE0OSAxMTguMDQ4IDU5LjAwMDQgMTE4LjA0OFoiIGZpbGw9IiMxZjIwMjMiLz4KPHBhdGggZD0iTTIwNi44NDcgMTQzLjk0M0gxODUuNDgxVjc1LjU1MjZIMjA1LjY4MUMyMjkuODk2IDc1LjU1MjYgMjM5Ljg2NiA4NS4yODU2IDIzOS44NjYgMTA4LjkwNEMyMzkuODY2IDEzMS42MTUgMjMwLjQxNCAxNDMuOTQzIDIwNi44NDcgMTQzLjk0M1pNMjA4LjE0MiA1OS4zMzA5SDE2OFYxNjAuMTY1SDIwOC4xNDJDMjM5Ljg2NiAxNjAuMTY1IDI1OC42NDIgMTQwLjgyOSAyNTguNjQyIDEwOC45MDRDMjU4LjY0MiA3Ni45ODAxIDI0Mi45NzQgNTkuMzMwOSAyMDguMTQyIDU5LjMzMDlaTTI3MC4xNjcgODEuMjYyNlYxNjAuMTY1SDI4Ny42NDhWODEuMjYyNkgyNzAuMTY3Wk0zODYuODM2IDgxLjI2MjZWMTYwLjE2NUg0MDQuMzE3VjgxLjI2MjZIMzg2LjgzNlpNNDU0LjMgMTEzLjU3NkM0MzkuNDA5IDExMC44NTEgNDM2LjA0MiAxMDcuMDg4IDQzNi4wNDIgMTAxLjUwN0M0MzYuMDQyIDk2LjcwNTcgNDQxLjk5OSA5My40NjE0IDQ1MC4wMjcgOTMuNDYxNEM0NTcuNDA4IDkzLjQ2MTQgNDY1LjA0OCA5Ny4zNTQ2IDQ2NS4wNDggMTA0LjIzM0g0ODIuMzk5QzQ4Mi4zOTkgOTAuNDc2NiA0NzEuNjUyIDc5LjE4NjMgNDUwLjI4NiA3OS4xODYzQzQyOS4zMDkgNzkuMTg2MyA0MTguOTUgODguMjcwNCA0MTguOTUgMTAyLjU0NkM0MTguOTUgMTE1LjUyMyA0MjYuMjAxIDEyMi42NiA0NDcuMTc4IDEyNi45NDNDNDYyLjg0NiAxMjkuNjY4IDQ2Ny4yNDkgMTMyLjc4MyA0NjcuMjQ5IDEzOS4wMTJDNDY3LjI0OSAxNDQuNDYyIDQ2MC4zODYgMTQ4LjA5NiA0NTAuODA0IDE0OC4wOTZDNDM5Ljc5NyAxNDguMDk2IDQzMy4wNjQgMTQxLjg2NyA0MzMuMDY0IDEzNC42SDQxNS41ODNDNDE1LjU4MyAxNTAuMzAyIDQyNS44MTMgMTYyLjM3MSA0NTEuMDYzIDE2Mi4zNzFDNDczLjU5NCAxNjIuMzcxIDQ4NC43MyAxNTIuODk4IDQ4NC43MyAxMzguMjMzQzQ4NC43MyAxMjUuNzc1IDQ3Ny42MDggMTE3Ljk4OSA0NTQuMyAxMTMuNTc2Wk02NjguNzM0IDE0Ni4xNDlDNjUzLjcxMyAxNDYuMTQ5IDY0Ny4xMDkgMTM2LjY3NiA2NDcuMTA5IDEyMC4zMjVDNjQ3LjEwOSAxMDQuMTAzIDY1NC4yMzEgOTUuNDA4IDY2OC43MzQgOTUuNDA4QzY4My4zNjYgOTUuNDA4IDY5MC40ODggMTA0LjEwMyA2OTAuNDg4IDEyMC4zMjVDNjkwLjQ4OCAxMzYuNjc2IDY4My42MjUgMTQ2LjE0OSA2NjguNzM0IDE0Ni4xNDlaTTY2OC45OTMgNzkuMTg2M0M2NDQuMzkgNzkuMTg2MyA2MjguOTgxIDk0LjQ5OTYgNjI4Ljk4MSAxMjAuNTg0QzYyOC45ODEgMTQ2LjQwOSA2NDMuNjEzIDE2Mi4zNzEgNjY4Ljk5MyAxNjIuMzcxQzY5My44NTUgMTYyLjM3MSA3MDguNjE3IDE0Ni40MDkgNzA4LjYxNyAxMjAuNTg0QzcwOC42MTcgOTQuNDk5NiA2OTMuMDc4IDc5LjE4NjMgNjY4Ljk5MyA3OS4xODYzWk03NTYuMzk4IDE0Ni4xNDlDNzQxLjI0OCAxNDYuMTQ5IDczNC41MTQgMTM2LjY3NiA3MzQuNTE0IDEyMC4zMjVDNzM0LjUxNCAxMDQuMTAzIDc0MS42MzYgOTUuNDA4IDc1Ni4zOTggOTUuNDA4Qzc3MS4wMyA5NS40MDggNzc3Ljg5MyAxMDQuMTAzIDc3Ny44OTMgMTIwLjMyNUM3NzcuODkzIDEzNi42NzYgNzcxLjI4OSAxNDYuMTQ5IDc1Ni4zOTggMTQ2LjE0OVpNNzU2LjUyNyA3OS4xODYzQzczMi4wNTQgNzkuMTg2MyA3MTYuMzg2IDk0LjQ5OTYgNzE2LjM4NiAxMjAuNTg0QzcxNi4zODYgMTQ2LjQwOSA3MzEuMTQ4IDE2Mi4zNzEgNzU2LjUyNyAxNjIuMzcxQzc4MS41MTkgMTYyLjM3MSA3OTYuMDIyIDE0Ni40MDkgNzk2LjAyMiAxMjAuNTg0Qzc5Ni4wMjIgOTQuNDk5NiA3ODAuNjEyIDc5LjE4NjMgNzU2LjUyNyA3OS4xODYzWk04MjkuMDQxIDgxLjI2MjZWNTkuMzMwOUg4MTEuNTZWODEuMjYyNkg3OTkuOTA2Vjk1LjUzNzdIODExLjU2VjEzNi4xNTdDODExLjU2IDE1MC44MjEgODE4LjI5NCAxNjIuMzcxIDgzNS41MTYgMTYyLjM3MUM4NDIuMjQ5IDE2Mi4zNzEgODQ2LjEzNCAxNjEuNTkzIDg1MC43OTUgMTYwLjI5NVYxNDMuNDI0Qzg0Ny4xNyAxNDQuNDYyIDg0My42NzQgMTQ1LjM3MSA4MzkuNzg5IDE0NS4zNzFDODMxLjg5IDE0NS4zNzEgODI5LjA0MSAxNDEuMzQ4IDgyOS4wNDEgMTMzLjU2MVY5NS41Mzc3SDg1MC43OTVWODEuMjYyNkg4MjkuMDQxWk05NDkuNzI1IDgxLjI2MjZWMTYwLjE2NUg5NjcuMjA2VjgxLjI2MjZIOTQ5LjcyNVpNMTAzNy4yNiAxMTIuNzk4SDk5NS41NjRDOTk3LjExOCAxMDIuNTQ2IDEwMDUuNDEgOTUuNDA4IDEwMTUuNzYgOTUuNDA4QzEwMjkuODggOTUuNDA4IDEwMzYuNzQgMTAyLjU0NiAxMDM3LjI2IDExMi43OThaTTEwNTMuNDUgMTI3LjA3M0MxMDU2LjE3IDEwNi4wNDkgMTA0OS42OSA3OS4xODYzIDEwMTUuNzYgNzkuMTg2M0M5OTQuMzk5IDc5LjE4NjMgOTc5LjM3OCA5NC44ODg5IDk3OS4zNzggMTIxLjYyMkM5NzkuMzc4IDE0OC4wOTYgOTk0LjM5OSAxNjIuMjQxIDEwMTUuNzYgMTYyLjI0MUMxMDM4LjQyIDE2Mi4yNDEgMTA0OC4xNCAxNTAuMzAyIDEwNTIuNDEgMTM3LjA2NUgxMDM2LjYxQzEwMzMuNzYgMTQyLjkwNSAxMDI2LjI1IDE0Ni4wMiAxMDE1Ljc2IDE0Ni4wMkMxMDA1LjkyIDE0Ni4wMiA5OTYuNiAxMzkuMDEyIDk5NS40MzUgMTI3LjA3M0gxMDUzLjQ1Wk05NTguNTMgNTEuMDI1NEM5NTIuODMzIDUxLjAyNTQgOTQ4LjMwMSA1NS41Njc1IDk0OC4zMDEgNjEuMjc3NUM5NDguMzAxIDY2Ljk4NzUgOTUyLjgzMyA3MS4zOTk5IDk1OC41MyA3MS4zOTk5Qzk2NC4yMjggNzEuMzk5OSA5NjguNjMgNjYuOTg3NSA5NjguNjMgNjEuMjc3NUM5NjguNjMgNTUuNTY3NSA5NjQuMjI4IDUxLjAyNTQgOTU4LjUzIDUxLjAyNTRaTTMyNi44ODMgMTc2LjYyNkMzMjAuMDIgMTc2LjYyNiAzMTMuOTE1IDE3My4yNzIgMzEzLjkxNSAxNjcuNDMyQzMxMy45MTUgMTYxLjE2MSAzMTkuNjUxIDE1OC4wODkgMzI3LjAxMiAxNTguMDg5SDM0NS4wMTFDMzUyLjkxIDE1OC4wODkgMzU4LjYyNyAxNjAuMTY1IDM1OC42MjcgMTY3LjQzMkMzNTguNjI3IDE3My4yNzIgMzUyLjkxIDE3Ni42MjYgMzQ0Ljg4MiAxNzYuNjI2QzM0Mi4xNjMgMTc2LjYyNiAzMjkuNjAyIDE3Ni42MjYgMzI2Ljg4MyAxNzYuNjI2Wk0zMzQuOTExIDk1LjUzNzdDMzQ3LjM0MiA5NS41Mzc3IDM1My40MjggMTAwLjU5OSAzNTMuNDI4IDEwOS4wMzRDMzUzLjQyOCAxMTcuNDY5IDM0OC4xMTkgMTIyLjUzMSAzMzUuMDQxIDEyMi41MzFDMzIyLjA5MiAxMjIuNTMxIDMxNy4zMDEgMTE3LjQ2OSAzMTcuMzAxIDEwOS4wMzRDMzE3LjMwMSAxMDAuODU4IDMyMi4zNTEgOTUuNTM3NyAzMzQuOTExIDk1LjUzNzdaTTM0OS4wMjYgMTQ1Ljg5TDMyNS40NTkgMTQ2LjAyQzMyMS4zMTUgMTQ2LjAyIDMxOS4xMTQgMTQzLjE2NSAzMTkuMTE0IDE0MC42OTlDMzE5LjExNCAxMzguNzUyIDMyMC4wMiAxMzUuODk3IDMyMi45OTggMTM0LjA4MUMzMjYuNDk1IDEzNC45ODkgMzMwLjUwOSAxMzUuNTA4IDMzNC45MTEgMTM1LjUwOEMzNTYuOTI0IDEzNS41MDggMzY4LjA2IDEyNi4yOTQgMzY4LjA2IDExMC4wNzJDMzY4LjA2IDEwMi41NDYgMzYxLjg0NSA5Ny4wOTUgMzU4LjA5IDk1LjUzNzdIMzczLjQ5OUMzNzQuMTQ2IDk1LjUzNzcgMzc0Ljc5NCA5NC40OTk2IDM3NC43OTQgOTMuNzIwOVY4MS4yNjI2SDMzNS42ODhDMzEzLjkzNCA4MS4yNjI2IDMwMS4xMTUgOTAuODY1OSAzMDEuMTE1IDEwOC43NzVDMzAxLjExNSAxMTguMjQ4IDMwNi4xNjUgMTI1LjUxNSAzMTMuODA1IDEzMC4wNThDMzA4Ljg4NCAxMzMuOTUxIDMwNC4zNTIgMTM5LjAxMiAzMDQuMzUyIDE0NC44NTJDMzA0LjM1MiAxNDguODc1IDMwNS45MDYgMTUxLjA4MSAzMDcuNTg5IDE1NC41ODVDMzA0LjA5MyAxNTcuMTggMjk5LjA0MyAxNjEuNTkzIDI5OS4wNDMgMTY5LjUwOUMyOTkuMDQzIDE3OS4yNDIgMzA3LjU4OSAxODguOTc1IDMyNC4yOTMgMTg4Ljk3NUMzMzIuNDUxIDE4OC45NzUgMzQwLjg2OCAxODguOTc1IDM0OS4wMjYgMTg4Ljk3NUMzNjMuMzk5IDE4OC45NzUgMzczLjg4NyAxNzkuMzcyIDM3My44ODcgMTY3LjQzMkMzNzMuODg3IDE1NC42NzUgMzYzLjAxIDE0NS43NiAzNDkuMDI2IDE0NS44OVpNOTA2LjIxNyA3OS4xODYzQzg5My4xMzggNzkuMTg2MyA4ODQuNzIyIDg1LjkzNDUgODgyLjAwMiA5Mi44MTI1VjU1Ljk1NjhIODY0LjUyMVYxNjAuMTY1SDg4Mi4wMDJWMTE1LjM5M0M4ODIuMDAyIDEwMy41ODQgODg5Ljc3MiA5NS41Mzc3IDkwMi4wNzMgOTUuNTM3N0M5MTIuNTYyIDk1LjUzNzcgOTE2LjgzNSAxMDIuNTQ2IDkxNi44MzUgMTEyLjE0OVYxNjAuMTY1SDkzNC4zMTZWMTA3LjM0N0M5MzQuMzE2IDkwLjIxNyA5MjIuNDAzIDc5LjE4NjMgOTA2LjIxNyA3OS4xODYzWk02MTkuMTQgMTA3LjM0N0M2MTkuMTQgOTUuMTQ4NCA2MTIuMDE4IDc5LjE4NjMgNTkwLjkxMSA3OS4xODYzQzU3NC4zMzYgNzkuMTg2MyA1NjcuNjAzIDg4LjQwMDIgNTY0LjQ5NSA5NS45MjcxQzU1OS41NzUgODEuMjYyNiA1NDQuOTQyIDc5LjE4NjMgNTM3LjE3MyA3OS4xODYzQzUyOS41MzMgNzkuMTg2MyA1MTYuMDY2IDg1LjE1NTkgNTEzLjA4OCA5NC43NTkxVjgxLjI2MjZINDk1LjYwN1YxNjAuMTY1SDUxMy4wODhWMTEzLjcwNkM1MTMuMDg4IDEwMy41ODQgNTIwLjk4NyA5NS41Mzc3IDUzMi45IDk1LjUzNzdDNTQzLjY0OCA5NS41Mzc3IDU0OS40NzUgMTAyLjU0NiA1NDkuNDc1IDExMy43MDZWMTYwLjE2NUg1NjYuOTU2VjExMy43MDZDNTY2Ljk1NiAxMDMuNTg0IDU3NC4zMzYgOTUuNTM3NyA1ODYuNzY3IDk1LjUzNzdDNTk3LjM4NSA5NS41Mzc3IDYwMS42NTkgMTAzLjk3MyA2MDEuNjU5IDExMy43MDZWMTYwLjE2NUg2MTkuMTRWMTA3LjM0N1pNMzk1LjY0MiA1MS4wMjU0QzM4OS45NDQgNTEuMDI1NCAzODUuNDEyIDU1LjU2NzUgMzg1LjQxMiA2MS4yNzc1QzM4NS40MTIgNjYuOTg3NSAzODkuOTQ0IDcxLjM5OTkgMzk1LjY0MiA3MS4zOTk5QzQwMS4zMzkgNzEuMzk5OSA0MDUuNzQyIDY2Ljk4NzUgNDA1Ljc0MiA2MS4yNzc1QzQwNS43NDIgNTUuNTY3NSA0MDEuMzM5IDUxLjAyNTQgMzk1LjY0MiA1MS4wMjU0Wk0yNzguOTcyIDUxLjAyNTRDMjczLjI3NSA1MS4wMjU0IDI2OC43NDIgNTUuNTY3NSAyNjguNzQyIDYxLjI3NzVDMjY4Ljc0MiA2Ni45ODc1IDI3My4yNzUgNzEuMzk5OSAyNzguOTcyIDcxLjM5OTlDMjg0LjY3IDcxLjM5OTkgMjg5LjA3MiA2Ni45ODc1IDI4OS4wNzIgNjEuMjc3NUMyODkuMDcyIDU1LjU2NzUgMjg0LjY3IDUxLjAyNTQgMjc4Ljk3MiA1MS4wMjU0WiIgZmlsbD0iIzFmMjAyMyIvPgo8L3N2Zz4K" style="width:120px;margin-bottom:24px;opacity:0.85;" />
+          <div style="font-size:13px;font-weight:600;color:#1f2023;margin-bottom:4px;">Agency Time Tracker</div>
+          <div style="font-size:11px;color:rgba(0,0,0,0.4);text-align:center;line-height:1.7;margin-bottom:28px;">Your hours will log themselves. Almost.<br><span style="color:rgba(0,0,0,0.25);">— LD</span></div>
+          <button style="display:flex;align-items:center;gap:10px;width:100%;justify-content:center;background:white;border:1px solid rgba(0,0,0,0.12);border-radius:10px;padding:10px 16px;cursor:pointer;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+            <svg width="16" height="16" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg"><path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/><path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z" fill="#EA4335"/></svg>
+            <span style="font-size:13px;font-weight:600;color:#1a1a1a;">Sign in with Google</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+</div><!-- end lm-wrap -->
+
+<div class="lm-notes" style="padding:24px;border-top:1px solid rgba(0,0,0,0.08);margin-top:12px;">
+  Light mode token summary:<br>
+  Page background: #ffffff · Card/dropdown background: #F5F2F2<br>
+  Primary text: #1f2023 · Secondary text: rgba(0,0,0,0.5) · Muted text: rgba(0,0,0,0.35)<br>
+  Accent / primary: #7856ff · Accent dark (text on light bg): #5b3fd4<br>
+  Card gradient bloom: radial purples/pinks at bottom of each card<br>
+  Borders: rgba(0,0,0,0.08) card · rgba(0,0,0,0.06) entry dividers · rgba(0,0,0,0.07) header<br>
+  Running entry bg: rgba(120,86,255,0.06) · Running accent: #7856ff<br>
+  Danger: rgba(180,40,40,0.85)
+</div>
+
+</div><!-- end light mode section -->
+
+</body>
+</html>

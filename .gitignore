@@ -26,3 +26,7 @@ dist-electron
 .env
 test-results/
 playwright-report/
+
+# editor backups
+*~
+.DS_Store
