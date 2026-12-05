@@ -30,17 +30,6 @@ function getInitials(accessToken: string): string {
   return 'LD'
 }
 
-function getUserInfo(accessToken: string): { name: string; email: string } {
-  try {
-    const payload = JSON.parse(atob(accessToken.split('.')[1]))
-    return {
-      name: payload.user_metadata?.full_name ?? payload.email ?? '',
-      email: payload.email ?? '',
-    }
-  } catch { /* ignore */ }
-  return { name: '', email: '' }
-}
-
 function AppShell({ session, signOut }: { session: Session; signOut: () => Promise<void> }) {
   const ltt = useLtt()
   useTheme()
@@ -52,7 +41,6 @@ function AppShell({ session, signOut }: { session: Session; signOut: () => Promi
   const navRef = useRef<HTMLDivElement>(null)
 
   const initials = getInitials(session.access_token)
-  const { name: _name, email: _email } = getUserInfo(session.access_token)
 
   const { notifications, dismissNotification, notificationCount } = useNotifications({
     onJiraConnect: () => ltt.jiraSignIn(),
