@@ -1,7 +1,12 @@
-console.log('PRELOAD RUNNING')
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { TimeEntry, UserSettings } from '../types/index'
 
+type Listener = (...args: unknown[]) => void
+type Wrapper = (event: IpcRendererEvent, ...args: unknown[]) => void
+
+// ipcRenderer.on() registers a wrapper (to strip the event object), so off()
+// must remove that same wrapper, not the caller's function.
+const wrappers = new Map<string, Map<Listener, Wrapper>>()
 
 contextBridge.exposeInMainWorld('ltt', {
   // ---- AUTH ----
@@ -35,7 +40,8 @@ contextBridge.exposeInMainWorld('ltt', {
   jiraSearch:       (query: string)          => ipcRenderer.invoke('jira:search', query),
   jiraGetProjects:  ()                       => ipcRenderer.invoke('jira:getProjects'),
   jiraGetClientName: (issueKey: string)      => ipcRenderer.invoke('jira:getClientName', issueKey),
-  jiraLogTime:      (issueKey: string, ms: number, comment?: string) => ipcRenderer.invoke('jira:logTime', issueKey, ms, comment),
+  jiraLogTime:      (issueKey: string, ms: number, comment?: string, started?: string) =>
+    ipcRenderer.invoke('jira:logTime', issueKey, ms, comment, started),
 
   // ---- SLACK ----
   slackSendStandup: (payload: { channel: string; userId: string; accomplished: string; workingOn: string; problems: string; share: string }) =>
@@ -70,8 +76,18 @@ contextBridge.exposeInMainWorld('ltt', {
   },
 
   // ---- EVENTS (main → renderer) ----
-  on:  (channel: string, fn: (...args: unknown[]) => void) =>
-    ipcRenderer.on(channel, (_event, ...args) => fn(...args)),
-  off: (channel: string, fn: (...args: unknown[]) => void) =>
-    ipcRenderer.off(channel, fn as never),
+  on: (channel: string, fn: Listener) => {
+    const byFn = wrappers.get(channel) ?? new Map<Listener, Wrapper>()
+    wrappers.set(channel, byFn)
+    if (byFn.has(fn)) return
+    const wrapper: Wrapper = (_event, ...args) => fn(...args)
+    byFn.set(fn, wrapper)
+    ipcRenderer.on(channel, wrapper)
+  },
+  off: (channel: string, fn: Listener) => {
+    const wrapper = wrappers.get(channel)?.get(fn)
+    if (!wrapper) return
+    ipcRenderer.removeListener(channel, wrapper)
+    wrappers.get(channel)?.delete(fn)
+  },
 })
