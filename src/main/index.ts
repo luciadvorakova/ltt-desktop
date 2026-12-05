@@ -9,11 +9,9 @@ import { jiraAuthEmitter, startJiraRefreshInterval, ensureJiraToken } from './ji
 import { gcalAuthEmitter, ensureGCalToken, startGCalRefreshInterval } from './gcal-auth'
 import { syncGoogleCalendar } from './gcal'
 import { registerIpcHandlers } from './ipc'
-import { setupNotificationIpc, clearDismissed, showStandupNotification } from './notification-window'
+import { setupNotificationIpc, showStandupNotification } from './notification-window'
+import { startDayRollover } from './day-rollover'
 import { store } from './store'
-import { supabase } from './supabase'
-import { currentEntries } from './timer'
-import { scheduleMeetingNotifications } from './meeting-notifications'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -107,11 +105,9 @@ mb.on('ready', () => {
     await ensureSession().catch(() => {})
     ensureJiraToken().catch(() => {})
     await ensureGCalToken().catch(() => {})
-    const settings = store.get('settings')
-    console.log('[GCAL] show fired, lastSync:', settings?.gcalLastSyncDate, 'today:', new Date().toISOString().slice(0, 10))
     mb.window?.webContents.send('window-show')
-    const created = await syncGoogleCalendar()
-    if (created) mb.window?.webContents.send('reload-entries')
+    const changed = await syncGoogleCalendar()
+    if (changed) mb.window?.webContents.send('reload-entries')
   })
   globalShortcut.register('CommandOrControl+Shift+I', () => {
     mb.window?.webContents.toggleDevTools()
@@ -127,77 +123,17 @@ mb.on('ready', () => {
 
   let standupReminderShownDate: string | null = null
 
-  const runMidnightTasks = async () => {
-    clearDismissed()
-    standupReminderShownDate = null
-    const { data: { session } } = await supabase.auth.getSession()
-    if (session) {
-      // Tomorrow's calendar meetings: split into "untouched" (safe to drop and re-fetch)
-      // and "worked" (tracked/linked — must be preserved and re-tagged to today).
-      const tomorrowMeetings = currentEntries.filter(e => e.tab === 'tomorrow' && !!e.gcalEventId)
-      const untouched = tomorrowMeetings.filter(e => (e.ms ?? 0) === 0 && !e.jiraSent && !e.jiraKey)
-      const worked = tomorrowMeetings.filter(e => !((e.ms ?? 0) === 0 && !e.jiraSent && !e.jiraKey))
+  // New day (also after sleep or restart): Tomorrow → Today, fresh calendar sync
+  const checkRollover = startDayRollover(() => mb.window)
+  powerMonitor.on('resume', checkRollover)
 
-      try {
-        // Delete untouched tomorrow meetings from Supabase — the fresh sync will
-        // re-import them ONLY if they still exist in the calendar (handles cancellations/reschedules)
-        if (untouched.length > 0) {
-          const untouchedIds = untouched.map(e => e.id)
-          await supabase.from('time_entries').delete().in('id', untouchedIds)
-          for (const e of untouched) {
-            const idx = currentEntries.findIndex(x => x.id === e.id)
-            if (idx > -1) currentEntries.splice(idx, 1)
-          }
-        }
-        // Re-tag worked meetings (tracked/linked) to today so their work isn't lost
-        if (worked.length > 0) {
-          const workedIds = worked.map(e => e.id)
-          await supabase.from('time_entries').update({ tab: 'today' }).in('id', workedIds)
-          for (const e of worked) {
-            const idx = currentEntries.findIndex(x => x.id === e.id)
-            if (idx > -1) currentEntries[idx] = { ...currentEntries[idx], tab: 'today' }
-          }
-        }
-      } catch (err) {
-        console.error('[midnight] meeting reconcile error:', err)
-      }
-
-      // Also re-tag any NON-meeting tomorrow entries (manual tasks the user pre-planned) to today
-      try {
-        await supabase
-          .from('time_entries')
-          .update({ tab: 'today' })
-          .eq('user_id', session.user.id)
-          .eq('tab', 'tomorrow')
-          .is('gcal_event_id', null)
-      } catch (err) {
-        console.error('[midnight] non-meeting re-tag error:', err)
-      }
-
-      // Schedule notifications for worked meetings now in today
-      if (worked.length > 0) {
-        scheduleMeetingNotifications(worked.map(e => ({ ...e, tab: 'today' as const })))
-      }
-
-      // Clear gcal sync dates so the new day's sync runs fresh and re-imports valid meetings
-      const settings = store.get('settings')
-      if (settings) {
-        store.set('settings', { ...settings, gcalLastSyncDate: undefined, gcalTomorrowSyncDate: undefined })
-      }
-
-      await syncGoogleCalendar()
-    }
+  // Calendar: re-checked at most hourly (syncGoogleCalendar enforces the interval)
+  const syncCalendar = async (force = false) => {
+    const changed = await syncGoogleCalendar({ force })
+    if (changed) mb.window?.webContents.send('reload-entries')
   }
-
-  const now = new Date()
-  const nextMidnight = new Date(now)
-  nextMidnight.setHours(24, 0, 0, 0)
-  const msUntilMidnight = nextMidnight.getTime() - now.getTime()
-
-  setTimeout(() => {
-    runMidnightTasks()
-    setInterval(runMidnightTasks, 24 * 60 * 60 * 1000)
-  }, msUntilMidnight)
+  setInterval(() => { void syncCalendar() }, 5 * 60 * 1000)
+  gcalAuthEmitter.on('gcal-auth-success', () => { void syncCalendar(true) })
 
   const checkStandupReminder = () => {
     const now = new Date()

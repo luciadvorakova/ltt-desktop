@@ -18,6 +18,12 @@ interface StoreSchema {
   deletedEntryNames: { name: string; date: string }[]
   /** entryId → local dates (YYYY-MM-DD) the timer ran on, last 14 days. Used for standup "yesterday". */
   trackedDays: Record<string, string[]>
+  /** Calendar events the user deleted (not re-imported by the hourly sync). */
+  deletedGcalEventIds: { id: string; date: string }[]
+  /** Last successful calendar sync (ms). */
+  gcalLastSyncAt: number
+  /** Local date the day rollover (Tomorrow → Today) last ran. */
+  lastRolloverDate: string | null
   jiraAccessToken: string | null
   jiraRefreshToken: string | null
   jiraExpiresAt: number | null
@@ -34,6 +40,9 @@ export const store = new Store<StoreSchema>({
     deletedIds: [],
     deletedEntryNames: [],
     trackedDays: {},
+    deletedGcalEventIds: [],
+    gcalLastSyncAt: 0,
+    lastRolloverDate: null,
     jiraAccessToken: null,
     jiraRefreshToken: null,
     jiraExpiresAt: null,

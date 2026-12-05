@@ -5,7 +5,8 @@ import { ensureSession } from './auth'
 import { signInWithGoogle, getSession } from './auth'
 import { signInWithJira, signOutJira, getJiraStatus, searchJiraIssues, getJiraProjects, logTimeToJira, getJiraIssueClientName } from './jira-auth'
 import { signInWithGCal } from './gcal-auth'
-import { syncGoogleCalendar } from './gcal'
+import { syncGoogleCalendar, recordDeletedGcalEvent } from './gcal'
+import { localDateStr } from '../shared/dates'
 import { scheduleMeetingNotifications, cancelMeetingNotifications } from './meeting-notifications'
 import { closeStandupNotification } from './notification-window'
 import {
@@ -91,7 +92,8 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
     const idx = currentEntries.findIndex((e) => e.id === id)
     if (idx > -1) {
       const deleted = currentEntries[idx]
-      const todayStr = new Date().toISOString().slice(0, 10)
+      const todayStr = localDateStr()
+      if (deleted.gcalEventId) recordDeletedGcalEvent(deleted.gcalEventId)
       const namesToRecord = [deleted.name, deleted.jiraDesc].filter(Boolean) as string[]
       const existing: { name: string; date: string }[] = store.get('deletedEntryNames') ?? []
       const next = [...existing, ...namesToRecord.map(name => ({ name, date: todayStr }))]
@@ -256,7 +258,7 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
 
   ipcMain.handle('gcal:sync', async () => {
     try {
-      const result = await syncGoogleCalendar()
+      const result = await syncGoogleCalendar({ force: true })
       if (result) getWindow?.()?.webContents.send('reload-entries')
       return { success: true }
     } catch (err) {

@@ -30,7 +30,7 @@ export function getTrackedDays(): Record<string, string[]> {
 
 // ---- DB mapping ----
 
-function rowToEntry(row: Record<string, unknown>): TimeEntry {
+export function rowToEntry(row: Record<string, unknown>): TimeEntry {
   return {
     id:               Number(row.id),
     name:             String(row.name ?? ''),
