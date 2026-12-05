@@ -70,7 +70,7 @@ async function exchangeCodeForTokens(code: string): Promise<void> {
       }),
     })
     const tokens = await res.json() as { access_token: string; refresh_token: string; expires_in: number }
-    if (!tokens.access_token) { console.error('[jira] token exchange failed:', tokens); return }
+    if (!tokens.access_token) { console.error('[jira] token exchange failed, HTTP', res.status); return }
 
     patchJiraSettings({
       jiraAccessToken: tokens.access_token,
@@ -139,14 +139,13 @@ export async function refreshJiraToken(): Promise<string | null> {
       }),
     })
     const tokens = await res.json() as { access_token: string; refresh_token: string; expires_in: number }
-    console.log('[JIRA] refresh response status:', res.status, JSON.stringify(tokens).slice(0, 200))
-    if (res.status === 400 || res.status === 403) {
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
       console.error('[jira] refresh token invalid, clearing Jira auth')
       patchJiraSettings({ jiraAccessToken: undefined, jiraRefreshToken: undefined, jiraTokenExpiry: undefined })
       jiraAuthEmitter.emit('jira-auth-expired')
       return null
     }
-    if (!tokens.access_token) { console.error('[jira] refresh failed:', tokens); return null }
+    if (!tokens.access_token) { console.error('[jira] refresh failed, HTTP', res.status); return null }
 
     patchJiraSettings({
       jiraAccessToken: tokens.access_token,
@@ -291,7 +290,6 @@ export async function searchJiraIssues(query: string): Promise<{ key: string; su
 export async function logTimeToJira(issueKey: string, timeSpentMs: number, comment?: string, started?: string): Promise<{ success: boolean; error?: string }> {
   try {
     const token = await ensureJiraToken()
-    console.log('[JIRA] logTime token received:', token ? token.slice(0, 20) : 'NULL')
     if (!token) return { success: false, error: 'Not authenticated' }
     const cloudId = getJiraSettings().jiraCloudId
     console.log('[JIRA] logTime cloudId:', cloudId)
