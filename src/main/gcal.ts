@@ -6,6 +6,7 @@ import { refreshGCalToken } from './gcal-auth'
 import { scheduleMeetingNotifications, cancelMeetingNotifications } from './meeting-notifications'
 import type { TimeEntry } from '../types/index'
 import { addDays, localDateStr } from '../shared/dates'
+import { meetingSortOrder, nextSortOrder } from '../shared/entries'
 
 /** Calendar is re-checked at most this often (also on window show). */
 export const GCAL_SYNC_INTERVAL_MS = 60 * 60 * 1000
@@ -134,7 +135,13 @@ async function syncDay(token: string, userId: string, day: Date, tab: 'today' | 
     changed = true
   }
 
-  // 2. New meetings
+  // 2. New meetings, placed in time order among the tab's meetings (else at the bottom)
+  const tabRows = await supabase.from('time_entries').select('id,sort_order,ts,gcal_event_id,tab,removed_from_timer').eq('user_id', userId)
+  if (tabRows.error) throw tabRows.error
+  const allEntries = (tabRows.data ?? []).map(row => rowToEntry(row as Record<string, unknown>))
+  const tabEntries = allEntries.filter(e => (e.tab ?? 'today') === tab && !e.removedFromTimer)
+  let nextOrder = nextSortOrder(allEntries)
+
   for (const ev of valid) {
     const gcalEventId = ev.id!
     const eventName = ev.summary ?? 'Calendar event'
@@ -150,8 +157,9 @@ async function syncDay(token: string, userId: string, day: Date, tab: 'today' | 
     const meetLink = ev.hangoutLink ?? ev.conferenceData?.entryPoints?.find(p => p.entryPointType === 'video')?.uri
     const now = new Date().toISOString()
     const id = Date.now() + created
+    const sortOrder = meetingSortOrder(tabEntries, ts, nextOrder)
     const { error } = await supabase.from('time_entries').insert({
-      id, user_id: userId, name: eventName, ms: 0, ts, updated_at: now,
+      id, user_id: userId, name: eventName, ms: 0, ts, updated_at: now, sort_order: sortOrder,
       jira_sent: false, untracked: false, carried_over: false, removed_from_timer: false, deleted_from_bulk: false,
       gcal_event_id: gcalEventId, gcal_end_time: gcalEndTime, gcal_meet_link: meetLink ?? null, is_meeting: true, tab,
     })
@@ -160,7 +168,10 @@ async function syncDay(token: string, userId: string, day: Date, tab: 'today' | 
     const entry: TimeEntry = {
       id, name: eventName, ms: 0, ts, updatedAt: now, jiraSent: false, untracked: false, carriedOver: false,
       removedFromTimer: false, deletedFromBulk: false, gcalEventId, gcalEndTime, gcalMeetLink: meetLink, isMeeting: true, tab,
+      sortOrder,
     }
+    tabEntries.push(entry)
+    if (sortOrder >= nextOrder) nextOrder = sortOrder + 1000
     replaceInCache(entry)
     if (tab === 'today') scheduleMeetingNotifications([entry])
     changed = true

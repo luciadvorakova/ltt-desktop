@@ -24,15 +24,34 @@ export function nextSortOrder(entries: { sortOrder?: number }[]): number {
   return orders.length > 0 ? Math.max(...orders) + 1000 : 1000
 }
 
-/** Display order of a tab: (Today only) unsent before sent, then sortOrder, then entries without a position newest first. */
+/** Display order of a tab: (Today only) unsent before sent, then sortOrder, then entries without a position by time (earliest first). */
 export function sortTabEntries<T extends { jiraSent: boolean; sortOrder?: number; ts: number }>(list: T[], tab: Tab): T[] {
   return [...list].sort((a, b) => {
     if (tab === 'today' && a.jiraSent !== b.jiraSent) return a.jiraSent ? 1 : -1
     const aOrder = a.sortOrder ?? Infinity
     const bOrder = b.sortOrder ?? Infinity
     if (aOrder !== bOrder) return aOrder - bOrder
-    return b.ts - a.ts
+    return a.ts - b.ts
   })
+}
+
+/**
+ * Position for a newly imported meeting: just before the first positioned meeting of the
+ * tab that starts later (keeps meetings in time order), otherwise at the bottom (`nextOrder`).
+ */
+export function meetingSortOrder(
+  tabEntries: { sortOrder?: number; ts: number; gcalEventId?: string }[],
+  ts: number,
+  nextOrder: number,
+): number {
+  const positioned = tabEntries
+    .filter((e): e is typeof e & { sortOrder: number } => typeof e.sortOrder === 'number')
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+  const idx = positioned.findIndex(e => !!e.gcalEventId && e.ts > ts)
+  if (idx === -1) return nextOrder
+  const after = positioned[idx].sortOrder
+  const before = idx > 0 ? positioned[idx - 1].sortOrder : after - 1000
+  return (before + after) / 2
 }
 
 /**

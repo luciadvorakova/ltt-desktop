@@ -4,7 +4,7 @@ import { entryWorkDate, localDateStr, previousWorkingDay, worklogStarted } from 
 import { formatMs, formatMsHHMM, formatMsShort } from './format'
 import {
   bulkSendEligible, groupByWorkDate, newEntryId, nextSortOrder, reorder,
-  sortTabEntries, standupAccomplished, todayTabEntries,
+  meetingSortOrder, sortTabEntries, standupAccomplished, todayTabEntries,
 } from './entries'
 
 function entry(p: Partial<TimeEntry> & { id: number }): TimeEntry {
@@ -70,7 +70,7 @@ describe('ordering', () => {
     expect(nextSortOrder([])).toBe(1000)
   })
 
-  it('Today: unsent first, then by position, then unpositioned newest first', () => {
+  it('Today: unsent first, then by position, then unpositioned by time (earliest first)', () => {
     const list = [
       entry({ id: 1, sortOrder: 2000 }),
       entry({ id: 2, jiraSent: true, sortOrder: 500 }),
@@ -78,8 +78,8 @@ describe('ordering', () => {
       entry({ id: 4, ts: 20 }),
       entry({ id: 5, sortOrder: 1000 }),
     ]
-    expect(sortTabEntries(list, 'today').map(e => e.id)).toEqual([5, 1, 4, 3, 2])
-    expect(sortTabEntries(list, 'later').map(e => e.id)).toEqual([2, 5, 1, 4, 3])
+    expect(sortTabEntries(list, 'today').map(e => e.id)).toEqual([5, 1, 3, 4, 2])
+    expect(sortTabEntries(list, 'later').map(e => e.id)).toEqual([2, 5, 1, 3, 4])
   })
 
   it('reorder renumbers the list so unpositioned neighbours cannot make it jump', () => {
@@ -89,6 +89,19 @@ describe('ordering', () => {
     expect(res.order.map(e => e.sortOrder)).toEqual([1000, 2000, 3000])
     // the re-sorted list keeps the dragged order
     expect(sortTabEntries(res.order, 'later').map(e => e.id)).toEqual([2, 3, 1])
+  })
+
+  it('new meetings go to the bottom, or before a later meeting to keep time order', () => {
+    const tab = [
+      { sortOrder: 1000, ts: 0 },                         // task
+      { sortOrder: 2000, ts: 9, gcalEventId: 'a' },       // 9:00 meeting
+      { sortOrder: 3000, ts: 0 },                         // task
+      { sortOrder: 4000, ts: 14, gcalEventId: 'b' },      // 14:00 meeting
+    ]
+    expect(meetingSortOrder(tab, 16, 5000)).toBe(5000)    // after all → bottom
+    expect(meetingSortOrder(tab, 11, 5000)).toBe(3500)    // between → just before 14:00
+    expect(meetingSortOrder(tab, 8, 5000)).toBe(1500)     // earliest → just before 9:00
+    expect(meetingSortOrder([{ sortOrder: 2000, ts: 9, gcalEventId: 'a' }], 8, 3000)).toBe(1500)
   })
 
   it('reorder returns null for no-op moves', () => {
