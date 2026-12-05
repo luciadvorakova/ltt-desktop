@@ -116,8 +116,9 @@ export async function saveEntries(list: TimeEntry[]): Promise<void> {
   const prepared = list.map(incoming => {
     let entry = incoming
     const existing = currentEntries.find(e => e.id === entry.id)
-    // Renderer copies may lack lastTrackedDate (the timer stamps it in main): don't null it out
-    if (!entry.lastTrackedDate && existing?.lastTrackedDate) {
+    // The timer stamps lastTrackedDate in main; renderer copies may be missing it or hold an older day.
+    // Never move it backwards.
+    if (existing?.lastTrackedDate && (!entry.lastTrackedDate || entry.lastTrackedDate < existing.lastTrackedDate)) {
       entry = { ...entry, lastTrackedDate: existing.lastTrackedDate }
     }
     // Same for the list position: an older copy without sortOrder must not reset it

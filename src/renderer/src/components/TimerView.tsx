@@ -11,7 +11,7 @@ import { getClientColor } from '../lib/clientColors'
 import type { TimeEntry } from '../../../types/index'
 import { worklogStarted } from '../../../shared/dates'
 import { formatMs, formatMsHHMM } from '../../../shared/format'
-import { newEntryId, reorder, sortTabEntries, todayTabEntries } from '../../../shared/entries'
+import { newEntryId, nextSortOrder, reorder, sortTabEntries, todayTabEntries } from '../../../shared/entries'
 
 function MenuItem({ icon, label, color, onAction }: { icon: string; label: string; color?: string; onAction?: () => void }) {
   const [hovered, setHovered] = useState(false)
@@ -62,11 +62,15 @@ function EntryMenu({ open, onOpen, onClose }: {
   )
 }
 
-function BottomSheet({ open, onClose, onDelete, onEditDesc, onAddTime, onEditTime, onAddToFavourites, onSendToJira, onLinkToJira, onChangeJiraLink, onRemoveFromTimer, onDuplicate, onMoveTo, onAddTask, currentTab, ms }: {
+/**
+ * ••• menu of an entry. An action is shown only when its handler is passed
+ * (TimerView decides the conditions, see docs/PRODUCT.md "••• menu").
+ */
+function BottomSheet({ open, onClose, onDelete, onEditDesc, onAddTime, onEditTime, onAddToFavourites, onRemoveFromFavourites, onSendToJira, onLinkToJira, onChangeJiraLink, onRemoveFromTimer, onDuplicate, onMoveTo, onAddTask, currentTab, ms }: {
   open: boolean; onClose: () => void;
   onDelete: () => void; onEditDesc: () => void;
-  onAddTime: (ms: number) => void; onEditTime: (ms: number) => void;
-  onAddToFavourites?: () => void; onSendToJira?: () => void;
+  onAddTime?: (ms: number) => void; onEditTime?: (ms: number) => void;
+  onAddToFavourites?: () => void; onRemoveFromFavourites?: () => void; onSendToJira?: () => void;
   onLinkToJira?: () => void; onChangeJiraLink?: () => void;
   onRemoveFromTimer?: () => void; onDuplicate?: () => void;
   onMoveTo?: (tab: 'today' | 'tomorrow' | 'later') => void;
@@ -84,8 +88,8 @@ function BottomSheet({ open, onClose, onDelete, onEditDesc, onAddTime, onEditTim
   const timeInputStyle: React.CSSProperties = { background: 'var(--bg-input)', border: '1px solid var(--border-input)', borderRadius: 6, color: 'var(--text-primary)', fontSize: 11, fontFamily: 'inherit', padding: '3px 7px', width: 52, textAlign: 'center', outline: 'none' }
   const timeBtnStyle: React.CSSProperties = { fontSize: 9, padding: '4px 10px', borderRadius: 99, background: 'var(--bg-btn-subtle)', border: '1px solid var(--border-btn)', color: 'var(--text-primary)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }
 
-  const handleAdd = () => { const p = parseMin(addVal); if (p !== null) { onAddTime(p); onClose() } }
-  const handleEdit = () => { const p = parseMin(editVal); if (p !== null) { onEditTime(p); onClose() } }
+  const handleAdd = () => { const p = parseMin(addVal); if (p !== null && onAddTime) { onAddTime(p); onClose() } }
+  const handleEdit = () => { const p = parseMin(editVal); if (p !== null && onEditTime) { onEditTime(p); onClose() } }
 
   return (
     <>
@@ -104,7 +108,7 @@ function BottomSheet({ open, onClose, onDelete, onEditDesc, onAddTime, onEditTim
             {currentTab !== 'later' && <MenuItem icon="→" label="Move to Later" onAction={() => { onMoveTo('later'); onClose() }} />}
           </div>
         )}
-        {currentTab === 'today' && (
+        {currentTab === 'today' && onAddTime && onEditTime && (
           <div style={{ padding: '4px 0', borderBottom: '1px solid var(--border-subtle)' }}>
             <MenuItem icon="⏱" label="Add time manually" onAction={() => setExpandedTime(expandedTime === 'add' ? null : 'add')} />
             {expandedTime === 'add' && (
@@ -135,6 +139,7 @@ function BottomSheet({ open, onClose, onDelete, onEditDesc, onAddTime, onEditTim
           {onAddTask && <MenuItem icon="+" label="Add task" onAction={() => { onAddTask(); onClose() }} />}
           <MenuItem icon="✎" label="Edit description" onAction={() => { onEditDesc(); onClose() }} />
           {onAddToFavourites && <MenuItem icon="★" label="Add to favourites" onAction={() => { onAddToFavourites(); onClose() }} />}
+          {onRemoveFromFavourites && <MenuItem icon="☆" label="Remove from favourites" onAction={() => { onRemoveFromFavourites(); onClose() }} />}
           {onDuplicate && <MenuItem icon="⧉" label="Duplicate as new task" onAction={() => { onDuplicate(); onClose() }} />}
           {onRemoveFromTimer && <MenuItem icon="✕" label="Remove from timer" onAction={() => { onRemoveFromTimer(); onClose() }} />}
         </div>
@@ -288,7 +293,7 @@ type GroupedItem =
 export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { standupOpen?: boolean; onStandupClose?: () => void } = {}) {
   const ltt = useLtt()
   const { entries, patchEntry, deleteEntry, addEntry, updateEntry, updateEntries } = useEntries()
-  const { timerState, elapsed, start, pause, refresh: refreshTimer } = useTimer({ patchEntry })
+  const { timerState, elapsed, start, pause, stop, refresh: refreshTimer } = useTimer({ patchEntry })
   const { settings, updateSetting } = useSettings(entries)
   const theme = (document.documentElement.getAttribute('data-theme') ?? 'dark') as 'dark' | 'light'
   const [bulkSendOpen, setBulkSendOpen] = useState(false)
@@ -317,6 +322,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
   const [dragOverTab, setDragOverTab] = useState<'today' | 'tomorrow' | 'later' | null>(null)
   const dragTabTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [sendError, setSendError] = useState<string | null>(null)
+  const [focusDescId, setFocusDescId] = useState<number | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
   const toggleGroup = (jiraKey: string) => setCollapsedGroups(prev => {
     const next = new Set(prev)
@@ -399,10 +405,16 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
       updatedAt: new Date().toISOString(),
       tab: base.tab ?? activeSubTab,
     }
-    await addEntry(newEntry)
-    setEditingDescId(newEntry.id)
-    setLocalDesc('')
+    const saved = await addEntry(newEntry)
+    focusDescription(saved)
   }
+
+  // Focus a description input once it is rendered (Edit description, Add task)
+  useEffect(() => {
+    if (focusDescId === null) return
+    const el = document.querySelector<HTMLInputElement>(`input[data-desc-id="${focusDescId}"]`)
+    if (el) { el.focus(); setFocusDescId(null) }
+  }, [focusDescId, entries, collapsedGroups, activeSubTab])
 
   const handleStartRef = useRef(handleStart)
   useEffect(() => { handleStartRef.current = handleStart })
@@ -413,6 +425,8 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
     ltt.on('start-tracking-from-notification', handler)
     return () => ltt.off('start-tracking-from-notification', handler)
   }, [ltt])
+  const isFavourite = (jiraKey: string) => (settings?.jiraFavourites ?? []).some(f => f.jiraKey === jiraKey)
+
   const modifyFavourites = async (fn: (current: NonNullable<typeof settings>['jiraFavourites']) => NonNullable<typeof settings>['jiraFavourites'], label?: string) => {
     console.log('[FAV] called, label:', label)
     const latest = await ltt.getSettings()
@@ -490,6 +504,28 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
       await ltt.setTimerBase(entry.id, newMs)
       await refreshTimer()
     }
+  }
+
+  /** If `entry` is on the timer, stop it (saves its time) and return the entry with the saved ms. */
+  const stopIfActive = async (entry: TimeEntry): Promise<TimeEntry> => {
+    if (timerState?.activeEntryId !== entry.id) return entry
+    const saved = await stop()
+    if (!saved) return entry
+    patchEntry(saved.id, saved.ms)
+    return { ...entry, ms: saved.ms }
+  }
+
+  /** Moves an entry to another tab, at the bottom. Leaving Today stops its timer. */
+  const moveEntryToTab = async (entry: TimeEntry, tab: 'today' | 'tomorrow' | 'later') => {
+    if ((entry.tab ?? 'today') === tab) return
+    const current = tab !== 'today' ? await stopIfActive(entry) : entry
+    await updateEntry({ ...current, tab, sortOrder: nextSortOrder(entries), updatedAt: new Date().toISOString() })
+  }
+
+  /** Puts the cursor into an entry's description (expands its group if needed). */
+  const focusDescription = (entry: TimeEntry) => {
+    if (entry.jiraKey) setCollapsedGroups(prev => { const next = new Set(prev); next.delete(entry.jiraKey!); return next })
+    setFocusDescId(entry.id)
   }
 
   const renderSingleEntry = (entry: TimeEntry, isFirst: boolean) => {
@@ -642,6 +678,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
               <input
                 type="text"
                 className="desc-field"
+                data-desc-id={entry.id}
                 placeholder="Add description..."
                 draggable={false}
                 onMouseDown={e => e.stopPropagation()}
@@ -766,6 +803,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
           <input
             type="text"
             className="desc-field"
+            data-desc-id={entry.id}
             placeholder="Add description..."
             onMouseDown={e => e.stopPropagation()}
             value={editingDescId === entry.id ? localDesc : (entry.jiraDesc ?? '')}
@@ -812,7 +850,12 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
   if (bulkSendOpen) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <BulkSendView entries={entries.filter(e => !e.tab || e.tab === 'today')} updateEntry={updateEntry} onBack={() => setBulkSendOpen(false)} />
+        <BulkSendView
+          entries={entries.filter(e => !e.tab || e.tab === 'today')}
+          updateEntry={updateEntry}
+          onBack={() => setBulkSendOpen(false)}
+          onTimerStopped={() => { void refreshTimer() }}
+        />
       </div>
     )
   }
@@ -857,8 +900,8 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
                   const draggedId = dragIdRef.current
                   if (draggedId === null) return
                   const draggedEntry = entries.find(e => e.id === draggedId)
-                  if (!draggedEntry || (draggedEntry.tab ?? 'today') === tab) return
-                  await updateEntry({ ...draggedEntry, tab, updatedAt: new Date().toISOString() })
+                  if (!draggedEntry) return
+                  await moveEntryToTab(draggedEntry, tab)
                 }}
                 style={{
                   fontSize: 10,
@@ -1326,33 +1369,43 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
       <BottomSheet
         open={openMenuId !== null}
         onClose={() => setOpenMenuId(null)}
-        ms={menuEntry?.ms ?? 0}
+        ms={menuEntry ? (menuEntry.id === activeId ? liveMs : menuEntry.ms) : 0}
         currentTab={activeSubTab}
-        onDelete={async () => { if (menuEntry) await deleteEntry(menuEntry.id) }}
-        onEditDesc={() => { if (menuEntry) setEditingDescId(menuEntry.id) }}
-        onAddTime={async (added) => {
+        onDelete={async () => {
           if (!menuEntry) return
+          await stopIfActive(menuEntry)
+          await deleteEntry(menuEntry.id)
+        }}
+        onEditDesc={() => { if (menuEntry) focusDescription(menuEntry) }}
+        // Time edits: not for tasks already sent to Jira (the worklog would no longer match)
+        onAddTime={menuEntry && !menuEntry.jiraSent ? async (added) => {
           const isActive = timerState?.activeEntryId === menuEntry.id
           await setEntryTime(menuEntry, (isActive ? liveMs : menuEntry.ms) + added)
-        }}
-        onEditTime={async (newMs) => {
-          if (!menuEntry) return
-          await setEntryTime(menuEntry, newMs)
-        }}
+        } : undefined}
+        onEditTime={menuEntry && !menuEntry.jiraSent ? async (newMs) => { await setEntryTime(menuEntry, newMs) } : undefined}
         onAddTask={menuEntry?.jiraKey ? () => addTaskToJira(menuEntry) : undefined}
-        onAddToFavourites={menuEntry?.jiraKey ? () => modifyFavourites(cur => {
-          if ((cur ?? []).some(f => f.jiraKey === menuEntry.jiraKey)) return cur ?? []
-          return [{ jiraKey: menuEntry.jiraKey!, jiraSummary: menuEntry.jiraSummary, clientName: menuEntry.clientName }, ...(cur ?? [])] as NonNullable<typeof settings>['jiraFavourites']
-        }, `add-entry:${menuEntry.jiraKey}`) : undefined}
-        onSendToJira={menuEntry?.jiraKey && menuEntry.ms > 0 ? async () => {
+        onAddToFavourites={menuEntry?.jiraKey && !isFavourite(menuEntry.jiraKey) ? () => modifyFavourites(cur =>
+          [{ jiraKey: menuEntry.jiraKey!, jiraSummary: menuEntry.jiraSummary, clientName: menuEntry.clientName }, ...(cur ?? [])] as NonNullable<typeof settings>['jiraFavourites'],
+        `add-entry:${menuEntry.jiraKey}`) : undefined}
+        onRemoveFromFavourites={menuEntry?.jiraKey && isFavourite(menuEntry.jiraKey) ? () => modifyFavourites(cur =>
+          (cur ?? []).filter(f => f.jiraKey !== menuEntry.jiraKey), `remove-entry:${menuEntry.jiraKey}`) : undefined}
+        // Send: needs a Jira key and time, and not sent yet (sending twice would duplicate the worklog)
+        onSendToJira={menuEntry?.jiraKey && !menuEntry.jiraSent && (menuEntry.ms > 0 || menuEntry.id === activeId) ? async () => {
           setSendError(null)
-          const result = await ltt.jiraLogTime(menuEntry.jiraKey!, menuEntry.ms, menuEntry.jiraDesc, worklogStarted(menuEntry))
-          if (result.success) await updateEntry({ ...menuEntry, jiraSent: true, updatedAt: new Date().toISOString() })
-          else setSendError(`Couldn't send ${menuEntry.jiraKey} to Jira: ${jiraErrorText(result.error)}.`)
+          const current = await stopIfActive(menuEntry)
+          if (current.ms <= 0) return
+          const result = await ltt.jiraLogTime(current.jiraKey!, current.ms, current.jiraDesc, worklogStarted(current))
+          if (result.success) await updateEntry({ ...current, jiraSent: true, updatedAt: new Date().toISOString() })
+          else setSendError(`Couldn't send ${current.jiraKey} to Jira: ${jiraErrorText(result.error)}.`)
         } : undefined}
         onLinkToJira={menuEntry && !menuEntry.jiraKey ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
-        onChangeJiraLink={menuEntry?.jiraKey ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
-        onRemoveFromTimer={menuEntry ? () => updateEntry({ ...menuEntry, removedFromTimer: true, updatedAt: new Date().toISOString() }) : undefined}
+        // Not after sending: the worklog is already on the old issue
+        onChangeJiraLink={menuEntry?.jiraKey && !menuEntry.jiraSent ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
+        // "Remove from timer" only makes sense on Today (Tomorrow/Later have no timer; use Delete)
+        onRemoveFromTimer={menuEntry && activeSubTab === 'today' ? async () => {
+          const current = await stopIfActive(menuEntry)
+          await updateEntry({ ...current, removedFromTimer: true, updatedAt: new Date().toISOString() })
+        } : undefined}
         onDuplicate={menuEntry ? () => addEntry({
           id: newEntryId(),
           name: menuEntry.name,
@@ -1370,7 +1423,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
           updatedAt: new Date().toISOString(),
           tab: menuEntry.tab ?? 'today',
         }) : undefined}
-        onMoveTo={menuEntry ? async (tab) => { await updateEntry({ ...menuEntry, tab, updatedAt: new Date().toISOString() }) } : undefined}
+        onMoveTo={menuEntry ? (tab) => moveEntryToTab(menuEntry, tab) : undefined}
       />
 
       {/* Link to Jira modal */}

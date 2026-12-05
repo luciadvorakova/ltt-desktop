@@ -22,11 +22,14 @@ export function BulkSendView({
   initialChecked,
   updateEntry,
   onBack,
+  onTimerStopped,
 }: {
   entries: TimeEntry[]
   initialChecked?: number[]
   updateEntry: (entry: TimeEntry) => Promise<void>
   onBack: () => void
+  /** Called after the timer was stopped because a running entry was sent. */
+  onTimerStopped?: () => void
 }) {
   const ltt = useLtt()
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
@@ -60,8 +63,16 @@ export function BulkSendView({
     if (selectedEntries.length === 0 || sending) return
     setSending(true)
     setError(null)
+    // A running entry is stopped first, so its latest time is sent and the timer doesn't keep counting a sent task
+    const timer = await ltt.getTimerState()
+    let stopped: { id: number; ms: number } | null = null
+    if (timer?.activeEntryId != null && selectedEntries.some(e => e.id === timer.activeEntryId)) {
+      stopped = await ltt.stopTimer()
+      onTimerStopped?.()
+    }
     const failed: { entry: TimeEntry; error?: string }[] = []
-    for (const entry of selectedEntries) {
+    for (const selected of selectedEntries) {
+      const entry = stopped?.id === selected.id ? { ...selected, ms: stopped.ms } : selected
       const desc = descs.get(entry.id) ?? entry.jiraDesc ?? ''
       const result = await ltt.jiraLogTime(entry.jiraKey!, entry.ms, desc, worklogStarted(entry))
       if (result.success) {
