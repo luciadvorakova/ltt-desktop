@@ -11,6 +11,7 @@ How LTT Desktop works today. For user-facing behaviour see [PRODUCT.md](PRODUCT.
 | Renderer (React) | `src/renderer/src/` | Menu-bar window UI (380×600). Never talks to Supabase directly; everything goes through `window.ltt`. |
 | Popup renderer | `src/renderer/notification.tsx` | Separate Vite entry (`notification.html`) for meeting / standup popups; reads its data from URL query params. |
 | Shared types | `src/types/index.ts` | `TimeEntry`, `UserSettings`, `TimerState`, `JiraIssue`. |
+| Shared logic | `src/shared/` | Pure helpers used by main and renderer: `dates.ts` (local dates, previous working day, worklog `started`, entry work date), `format.ts` (durations), `entries.ts` (ids, ordering/reorder, Today/bulk/standup filters, History grouping). Unit-tested in `shared.test.ts`. |
 
 Build: `vite-plugin-electron` bundles `src/main/index.ts` → `dist-electron/index.js` and preload → `dist-electron/preload.js`; renderer → `dist/`. The `menubar` package creates the tray icon and window (no Dock icon, `LSUIElement`).
 
@@ -18,15 +19,16 @@ Build: `vite-plugin-electron` bundles `src/main/index.ts` → `dist-electron/ind
 
 | Module | Owns |
 |---|---|
-| `index.ts` | App bootstrap: `ltt://` protocol, tray icon, `menubar` window, auto-update, starts refresh intervals, wires auth emitters → renderer events, window `show` handler (refresh tokens, GCal sync), global shortcuts (`⌘⇧T` toggle window, `⌘⇧I` devtools), **midnight tasks**, **standup reminder** check (every 60 s). |
+| `index.ts` | App bootstrap: `ltt://` protocol, tray icon, `menubar` window, auto-update, starts refresh intervals, wires auth emitters → renderer events, window `show` handler (refresh tokens, GCal sync), 5-min calendar check, starts the day rollover, global shortcuts (`⌘⇧T` toggle window, `⌘⇧I` devtools), **standup reminder** check (every 60 s). |
+| `day-rollover.ts` | **New day**: every 60 s and on wake, if the local date ≠ `lastRolloverDate`, moves Tomorrow → Today (see below). |
 | `store.ts` | `electron-store` instance (local JSON). Sets `userData/dev` for unpackaged builds **before** `new Store()`. |
 | `supabase.ts` | Supabase client (anon key, `persistSession: false`, `autoRefreshToken: false`, `ws` transport). Also an unused duplicate `ensureSession`. |
 | `auth.ts` | Supabase Google sign-in (local callback server on `:7429`), `handleAuthCallback` (PKCE code or implicit tokens), `refreshSession` (classifies invalid vs transient), `ensureSession`, 5-min refresh interval. |
-| `timer.ts` | In-memory `currentEntries` cache, `rowToEntry`/`entryToRow` mapping, `loadEntries`, `saveEntry` (upsert), timer start/pause/stop/flush, `reconcileTimerState`. |
+| `timer.ts` | In-memory `currentEntries` cache, `rowToEntry`/`entryToRow` mapping, `loadEntries`, `saveEntry`/`saveEntries` (one upsert), timer start/pause/stop/flush, `trackedDays` recording, `reconcileTimerState`. |
 | `ipc.ts` | All `ipcMain.handle` channels (auth, entries, timer, settings get/set/push/pull, Jira, Slack standup, GCal, app, shell) + E2E helper `e2e:createJiraEntry`. |
 | `jira-auth.ts` | Atlassian OAuth (`:7431`), token exchange/refresh with a single-flight lock, profile + cloudId, issue search (picker API), projects, client name lookup, worklog POST. |
 | `gcal-auth.ts` | Google OAuth for Calendar (`:7430`, `calendar.readonly` + email), token exchange/refresh. |
-| `gcal.ts` | `syncGoogleCalendar`: fetch today + next weekday, filter, dedup, insert meetings into `time_entries`. |
+| `gcal.ts` | `syncGoogleCalendar` (hourly, single-flight): per day (today, next weekday) import new meetings, update moved/renamed, delete cancelled untouched ones; `recordDeletedGcalEvent`. |
 | `meeting-notifications.ts` | Schedules 10-min and 1-min popups per meeting (`setTimeout`s keyed by `gcalEventId`). |
 | `notification-window.ts` | Creates the frameless always-on-top popup window (top-right), tracks dismissed popups, handles popup IPC (`notification:*`). |
 
@@ -40,6 +42,10 @@ Build: `vite-plugin-electron` bundles `src/main/index.ts` → `dist-electron/ind
 | `timerState` | `{activeEntryId, startedAt, baseMs, running, paused}`; survives restarts. |
 | `deletedIds` | Entry ids deleted on this machine (renderer filters them out). |
 | `deletedEntryNames` | `{name, date}` of deleted entries; GCal sync skips events with these names that day. |
+| `deletedGcalEventIds` | `{id, date}` of deleted meetings (14 days); never re-imported. |
+| `trackedDays` | entryId → local dates the timer ran on (14 days). Standup "I accomplished" uses it with `lastTrackedDate`. |
+| `gcalLastSyncAt` | Time of the last successful calendar sync (hourly guard). |
+| `lastRolloverDate` | Local date of the last day rollover (`null` until the first run). |
 | `jira*` top-level keys | Legacy, unused (Jira tokens live in `settings`). |
 
 ### Supabase
@@ -57,9 +63,10 @@ Renderer hook useEntries ──window.ltt.saveEntry──▶ preload ──invok
 ```
 
 - **Load**: `useEntries.reload()` decodes userId from the JWT → `entries:load` → `loadEntries` selects all rows for the user (ordered by `ts` desc), replaces `currentEntries`, runs `reconcileTimerState`, schedules meeting popups. The renderer drops `deletedIds` and merges: keeps the local copy if its `updatedAt` is newer or it is `jiraSent` locally; keeps local-only (optimistic) entries.
-- **Create**: `addEntry` assigns `sortOrder = max + 1000` (new entries go to the bottom) and fires `saveEntry` without awaiting.
-- **Update**: `updateEntry` awaits `saveEntry`, then replaces the entry in state. `saveEntry` preserves an existing `lastTrackedDate` if the incoming entry has none.
-- **Delete**: `entries:delete` deletes the row, records name + description in `deletedEntryNames` (UTC date ❗), removes from `currentEntries`; renderer then adds the id to `deletedIds`.
+- **Create**: `addEntry` assigns `sortOrder = max + 1000` (new entries go to the bottom; entries without sortOrder, e.g. meetings, sort after positioned ones, newest first), saves it, and returns the saved entry. Ids come from `newEntryId()` (unique even within one millisecond).
+- **Update**: `updateEntry` saves, then replaces the entry in state. Both the renderer and main `saveEntries` keep an existing `sortOrder` and `lastTrackedDate` when the incoming copy has none.
+- **Reorder**: drag renumbers the whole tab (1000, 2000, …) and saves the changed entries with one `entries:saveMany` request.
+- **Delete**: `entries:delete` deletes the row, records name + description in `deletedEntryNames` (local date) and the meeting id in `deletedGcalEventIds`, removes from `currentEntries`; renderer then adds the id to `deletedIds`.
 - **Remove from timer**: just sets `removedFromTimer = true` (row stays; visible in History/Weekly) and cancels that meeting's popups.
 - Every view (`TimerView`, `HistoryView`, `WeeklyView`) calls `useEntries()` itself, so each has its own copy and reloads on mount.
 
@@ -82,32 +89,33 @@ Sign-out (`auth:signOut`) only signs out of Supabase and clears `session`; Jira/
 State lives in main (`store.timerState`); the renderer (`useTimer`) only displays `baseMs + (now − startedAt)` with a 500 ms tick and re-reads state on `window-show`.
 
 1. **Start** (`timer:start`): if another entry is active, renderer first calls `timer:stop` (saves it). Resuming the same paused entry uses `max(baseMs, entry.ms)`; otherwise `baseMs = entry.ms` (fetched from Supabase if not cached). Starts a 10 s flush interval.
-2. **Flush** (every 10 s while running): saves `ms = baseMs + elapsed`, `lastTrackedDate = today (local)`, then advances `baseMs`/`startedAt`.
-3. **Pause**: `baseMs += elapsed`, `running=false, paused=true`, saves entry with `lastTrackedDate`.
+2. **Flush** (every 10 s while running): saves `ms = baseMs + elapsed`, `lastTrackedDate = today (local)`, adds today to `trackedDays`, then advances `baseMs`/`startedAt`.
+3. **Pause**: `baseMs += elapsed`, `running=false, paused=true`, saves entry with `lastTrackedDate` (+ `trackedDays`).
 4. **Stop** (only used when switching entries): flush if running, or save paused `baseMs`; clears `timerState`.
-5. **setBase** (manual time edit): applies only when paused on that entry. While running, the next flush overwrites the edit.
+5. **setBase** (manual time edit on the active entry): paused → new `baseMs`; running → new `baseMs` and `startedAt = now`. The renderer then refreshes timer state.
 6. **On load** `reconcileTimerState`: clears a paused state whose entry is gone or whose saved `ms ≥ baseMs`.
 7. After an app restart with a running timer, `startedAt` is still the original time, so time while the app was closed (or the Mac slept) is counted. The flush interval isn't restarted until the next start.
 
 ## Google Calendar sync
-`syncGoogleCalendar()` runs on every window show (and via `gcal:sync`, and at midnight) but returns early if `gcalLastSyncDate === today` (computed in **UTC** ❗).
+`syncGoogleCalendar({force?})` is single-flight. Without `force` it returns early if the last sync was less than 1 h ago on the same local day (`gcalLastSyncAt`, `gcalLastSyncDate`). Called on window show, every 5 min (so effectively hourly), forced at the day rollover, by `gcal:sync` and after `gcal-auth-success`.
 1. Refresh GCal token; get Supabase user.
-2. Fetch `primary` calendar events for today (local day) → tab `today`; schedule popups for the new ones.
-3. If `gcalTomorrowSyncDate` ≠ next weekday, fetch the next weekday (Fri → Mon) → tab `tomorrow`.
-4. Skip: all-day, declined by me, shorter than 5 min, duplicate (same `gcalEventId`, **or** any entry created since that day's start with the same name/description), or name in today's `deletedEntryNames`.
-5. Insert rows with `ms=0`, `ts=start`, `gcal_end_time`, `gcal_meet_link` (hangoutLink or video entry point), `is_meeting=true`.
-6. Save both sync dates locally and to Supabase. If anything was created, main sends `reload-entries`.
+2. For today (tab `today`) and the next weekday (Fri → Mon, tab `tomorrow`), `syncDay`:
+   - fetch `primary` events of that local day; valid = not all-day, not declined by me, ≥ 5 min;
+   - load existing rows **from Supabase** (rows with `ts` in that day + rows with those event ids);
+   - existing meetings of that day: event gone/invalid and entry untouched (`ms=0`, not sent, no Jira key, no description) → delete row, cancel popups; moved/renamed → update `ts`, `gcal_end_time`, `name` (kept if Jira-linked), `gcal_meet_link`, reschedule popups;
+   - new events: skip if same `gcalEventId` exists, an entry of that day has the same name/description, the id is in `deletedGcalEventIds`, or the name is in that day's `deletedEntryNames`; otherwise insert (`ms=0`, `ts=start`, `is_meeting=true`) and schedule popups (today only).
+3. Save `gcalLastSyncAt`, `gcalLastSyncDate` (local); push settings once per day. If anything changed, the caller sends `reload-entries`.
 
-## Midnight reconcile (`index.ts` `runMidnightTasks`)
-Scheduled with `setTimeout` to the next local midnight, then `setInterval` every 24 h. If a Supabase session exists:
-1. Clear dismissed popups and the standup-reminder flag.
-2. Tomorrow-tab meetings: **untouched** (`ms=0`, not sent, no Jira key) → deleted from Supabase and cache (the fresh sync re-imports them only if they still exist); **worked** → re-tagged `today` (Supabase + cache) and popups scheduled.
-3. All non-meeting Tomorrow entries → `tab='today'` in Supabase (cache and renderer not updated).
-4. Clear `gcalLastSyncDate`/`gcalTomorrowSyncDate`, run `syncGoogleCalendar()`.
+## Day rollover (`day-rollover.ts`)
+`startDayRollover` checks every 60 s and on `powerMonitor` resume. If `lastRolloverDate` is `null` (first run after install) it only stores today. If it differs from today and a Supabase session exists:
+1. Load all `tab='tomorrow'` rows from Supabase.
+2. Untouched meetings (`gcalEventId`, `ms=0`, not sent, no Jira key) → deleted (the sync re-imports them only if they still exist); everything else (worked meetings and manual tasks) → `tab='today'`; cache updated; popups scheduled for moved meetings.
+3. Clear dismissed popups, forced calendar sync, send `reload-entries`.
+4. Store `lastRolloverDate = today` only if it succeeded (otherwise retried next minute).
 The "Later" tab is never touched.
 
 ## Popups and in-app notifications
-- **Meeting popups** (`meeting-notifications.ts`): for today's meetings only, at start −10 min and −1 min. Scheduled on `entries:load`, after GCal sync, and at midnight for worked meetings. At fire time skipped if the entry is gone / removed from timer, or that popup was dismissed. Opening a new popup closes the previous one (one window at a time).
+- **Meeting popups** (`meeting-notifications.ts`): for today's meetings only, at start −10 min and −1 min. Scheduled on `entries:load`, after GCal sync, and at the day rollover for moved meetings. At fire time skipped if the entry is gone / removed from timer, or that popup was dismissed. Opening a new popup closes the previous one (one window at a time).
 - Popup actions: ✕ (`notification:close`, remembers dismissal per meeting+type), "Join meeting" (opens link), "Start tracking" on the 1-min popup (`notification:start-tracking` → main dismisses both popups for that meeting, sends `start-tracking-from-notification`, shows the window).
 - **Standup popup**: `checkStandupReminder` every 60 s; weekdays, at/after 10:30, `lastStandupDate ≠ today`, at most once per day per app run. ✕, "Send standup" (opens StandupView via `open-standup-from-notification`), or sending the standup closes it.
 - **In-app badge** (`useNotifications`, red count on the avatar): "Jira disconnected", "Google Calendar not connected", "Standup not sent" (same 10:30 weekday rule). Shown in Settings with Connect/Open and Dismiss. Standup dismissal persists for the day (`standupDismissedDate`); the others until the app restarts.
@@ -124,4 +132,4 @@ The "Later" tab is never touched.
 ## Tests
 - `tests/core.spec.ts`: Playwright E2E launching `dist-electron/index.js` with `E2E_TEST_SESSION` (password sign-in of a test user from `.env`). With that env var set, main seeds the session, skips the dev `userData` redirect, and enables `e2e:createJiraEntry`.
 - Covers: launch, add manual task, descriptions, start/pause, edit description, persistence after restart, edit/add time, bulk-send view opens, add from Recent, Jira grouping, drag reorder, remove from timer, standup view.
-- No unit tests yet.
+- Unit tests: `npm run test:unit` (Vitest, `src/**/*.test.ts`), currently `src/shared/shared.test.ts`.

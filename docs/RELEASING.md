@@ -34,20 +34,21 @@ Checked against GitHub on 2026-12-05:
 
 So today everyone updates by downloading the dmg from GitHub by hand.
 
+**Decision (2026-12-05):** no Apple Developer account. It is an internal tool, so updates stay manual (download the dmg). Self-update via `electron-updater` will therefore never work. Open proposal (PRODUCT.md ❓C): replace it with an in-app "New version available" notice that links to the release.
+
 ### Checklist until automation exists
-1. `npm run build` passes, `npm test` passes.
+1. `npm run build`, `npm run test:unit` and `npm test` pass.
 2. Bump version, commit, push.
 3. `./build.sh`.
 4. Check that the file names in `dist/` contain the **new** version.
-5. Create release `v<version>` and upload the new `.dmg` (+ `.blockmap`). Uploading `latest-mac.yml` and the zip only helps once signing is solved and file names match.
+5. Create release `v<version>` and upload the new `.dmg` (+ `.blockmap`). `latest-mac.yml` and the zip are not useful without signing.
 
 ## Planned: automated releases via GitHub Actions
 
 TODO (next step):
-- [ ] Decide on code signing: an Apple Developer ID ($99/year) is required for auto-update and to avoid the Gatekeeper warning (Lucia to decide).
-- [ ] Workflow on tag push `v*` (macOS runner): `npm ci` → `npm run build` → `npm test` (needs test-user secrets) → `electron-builder --mac --publish always`.
-- [ ] GitHub secrets: `JIRA_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LTT_PROXY_SECRET`, `TEST_USER_EMAIL`, `TEST_USER_PASSWORD`, signing cert + `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` for notarization; `GH_TOKEN` is provided by Actions.
-- [ ] Let electron-builder upload assets, so names match `latest-mac.yml` and the right version is always attached.
-- [ ] Build an arm64 zip as well (or a universal build) so Apple Silicon updates natively.
+- [ ] Workflow on tag push `v*` (macOS runner): `npm ci` → `npm run build` → `npm run test:unit` → `electron-builder --mac --publish always`, so the dmg attached to a release is always the one built from that tag (fixes the off-by-one releases). E2E needs a display and a test account: run locally before tagging, or add later.
+- [ ] GitHub secrets: `JIRA_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LTT_PROXY_SECRET` (+ `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` if E2E runs in CI); `GH_TOKEN` is provided by Actions. No Apple signing (decided).
+- [ ] Decide whether to drop the x64 zip / `latest-mac.yml` (only useful for self-update) or keep them for a "new version available" check (❓C).
+- [ ] Release notes in the release body (what changed, in plain language).
 - [ ] Add a version-bump helper (`npm version patch` → tag → push).
 - [ ] Longer term: move OAuth client secrets out of the bundle (e.g. exchange tokens through the proxy).
