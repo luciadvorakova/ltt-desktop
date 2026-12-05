@@ -232,12 +232,12 @@ export function getTimerState(): TimerState | null {
   return store.get('timerState') ?? null
 }
 
+/** Manual time edit on the active entry: paused → new base; running → keep counting from the new value. */
 export function setTimerBase(entryId: number, ms: number): void {
   const state = store.get('timerState')
-  if (state?.paused && state.activeEntryId === entryId) {
-    store.set('timerState', { ...state, baseMs: ms })
-    console.log('[SET_BASE] entryId:', entryId, 'ms:', ms)
-  }
+  if (!state || state.activeEntryId !== entryId) return
+  if (state.running) store.set('timerState', { ...state, baseMs: ms, startedAt: Date.now() })
+  else if (state.paused) store.set('timerState', { ...state, baseMs: ms })
 }
 
 export function reconcileTimerState(): void {

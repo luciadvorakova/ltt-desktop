@@ -8,6 +8,7 @@ interface UseTimerResult {
   start: (entryId: number) => Promise<{ id: number; ms: number } | null>
   pause: () => Promise<void>
   stop: () => Promise<{ id: number; ms: number } | null>
+  refresh: () => Promise<TimerState | null>
 }
 
 export function useTimer({ patchEntry }: { patchEntry: (id: number, ms?: number) => void }): UseTimerResult {
@@ -75,5 +76,5 @@ export function useTimer({ patchEntry }: { patchEntry: (id: number, ms?: number)
     return result
   }, [ltt, refreshState])
 
-  return { timerState, elapsed, start, pause, stop }
+  return { timerState, elapsed, start, pause, stop, refresh: refreshState }
 }

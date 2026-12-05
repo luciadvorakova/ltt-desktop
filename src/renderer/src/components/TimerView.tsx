@@ -286,7 +286,7 @@ type GroupedItem =
 export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { standupOpen?: boolean; onStandupClose?: () => void } = {}) {
   const ltt = useLtt()
   const { entries, patchEntry, deleteEntry, addEntry, updateEntry } = useEntries()
-  const { timerState, elapsed, start, pause } = useTimer({ patchEntry })
+  const { timerState, elapsed, start, pause, refresh: refreshTimer } = useTimer({ patchEntry })
   const { settings, updateSetting } = useSettings(entries)
   const theme = (document.documentElement.getAttribute('data-theme') ?? 'dark') as 'dark' | 'light'
   const [bulkSendOpen, setBulkSendOpen] = useState(false)
@@ -477,6 +477,15 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
 
   const totalMs = todayEntries.reduce((sum, e) => sum + e.ms, 0) + (isRunning ? elapsed : 0)
   const menuEntry = openMenuId !== null ? (dragOrderedEntries ?? orderedEntries).find(e => e.id === openMenuId) ?? null : null
+
+  /** Saves a manual time change; if this entry is on the timer, the timer continues from the new value. */
+  const setEntryTime = async (entry: TimeEntry, newMs: number) => {
+    await updateEntry({ ...entry, ms: newMs, updatedAt: new Date().toISOString() })
+    if (timerState?.activeEntryId === entry.id) {
+      await ltt.setTimerBase(entry.id, newMs)
+      await refreshTimer()
+    }
+  }
 
   const renderSingleEntry = (entry: TimeEntry, isFirst: boolean) => {
     const isActive = activeId === entry.id
@@ -1312,18 +1321,12 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
         onEditDesc={() => { if (menuEntry) setEditingDescId(menuEntry.id) }}
         onAddTime={async (added) => {
           if (!menuEntry) return
-          const newMs = menuEntry.ms + added
-          await updateEntry({ ...menuEntry, ms: newMs, updatedAt: new Date().toISOString() })
-          if (timerState?.activeEntryId === menuEntry.id) {
-            await ltt.setTimerBase(menuEntry.id, newMs)
-          }
+          const isActive = timerState?.activeEntryId === menuEntry.id
+          await setEntryTime(menuEntry, (isActive ? liveMs : menuEntry.ms) + added)
         }}
         onEditTime={async (newMs) => {
           if (!menuEntry) return
-          await updateEntry({ ...menuEntry, ms: newMs, updatedAt: new Date().toISOString() })
-          if (timerState?.activeEntryId === menuEntry.id) {
-            await ltt.setTimerBase(menuEntry.id, newMs)
-          }
+          await setEntryTime(menuEntry, newMs)
         }}
         onAddTask={menuEntry?.jiraKey ? () => addTaskToJira(menuEntry) : undefined}
         onAddToFavourites={menuEntry?.jiraKey ? () => modifyFavourites(cur => {
@@ -1353,13 +1356,14 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
           removedFromTimer: false,
           deletedFromBulk: false,
           updatedAt: new Date().toISOString(),
+          tab: menuEntry.tab ?? 'today',
         }) : undefined}
         onMoveTo={menuEntry ? async (tab) => { await updateEntry({ ...menuEntry, tab, updatedAt: new Date().toISOString() }) } : undefined}
       />
 
       {/* Link to Jira modal */}
       {linkJiraEntryId !== null && (() => {
-        const linkEntry = todayEntries.find(e => e.id === linkJiraEntryId)
+        const linkEntry = entries.find(e => e.id === linkJiraEntryId)
         if (!linkEntry) return null
 
         const closeLinkModal = () => { setLinkJiraEntryId(null); setJiraQuery(''); setJiraResults([]) }
