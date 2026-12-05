@@ -12,6 +12,7 @@ import type { TimeEntry } from '../../../types/index'
 import { worklogStarted } from '../../../shared/dates'
 import { formatMs, formatMsHHMM } from '../../../shared/format'
 import { newEntryId, nextSortOrder, reorder, sortTabEntries, todayTabEntries } from '../../../shared/entries'
+import { totalWithLive } from '../../../shared/timer'
 
 function MenuItem({ icon, label, color, onAction }: { icon: string; label: string; color?: string; onAction?: () => void }) {
   const [hovered, setHovered] = useState(false)
@@ -293,7 +294,7 @@ type GroupedItem =
 export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { standupOpen?: boolean; onStandupClose?: () => void } = {}) {
   const ltt = useLtt()
   const { entries, patchEntry, deleteEntry, addEntry, updateEntry, updateEntries } = useEntries()
-  const { timerState, elapsed, start, pause, stop, refresh: refreshTimer } = useTimer({ patchEntry })
+  const { timerState, liveMs, now, start, pause, stop, refresh: refreshTimer } = useTimer({ patchEntry })
   const { settings, updateSetting } = useSettings(entries)
   const theme = (document.documentElement.getAttribute('data-theme') ?? 'dark') as 'dark' | 'light'
   const [bulkSendOpen, setBulkSendOpen] = useState(false)
@@ -490,11 +491,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
 
   const activeId = timerState?.activeEntryId ?? null
   const isRunning = timerState?.running ?? false
-  const liveMs = timerState
-    ? (timerState.running ? timerState.baseMs + elapsed : timerState.baseMs)
-    : 0
-
-  const totalMs = todayEntries.reduce((sum, e) => sum + e.ms, 0) + (isRunning ? elapsed : 0)
+  const totalMs = totalWithLive(todayEntries, timerState, now)
   const menuEntry = openMenuId !== null ? (dragOrderedEntries ?? orderedEntries).find(e => e.id === openMenuId) ?? null : null
 
   /** Saves a manual time change; if this entry is on the timer, the timer continues from the new value. */

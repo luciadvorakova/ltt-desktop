@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { ensureSession } from './auth'
 import type { TimeEntry, TimerState } from '../types/index'
 import { addDays, localDateStr } from '../shared/dates'
+import { flushStep } from '../shared/timer'
 
 let flushInterval: ReturnType<typeof setInterval> | null = null
 export let currentEntries: TimeEntry[] = []
@@ -98,6 +99,7 @@ export async function loadEntries(userId: string): Promise<TimeEntry[]> {
   }
   currentEntries = (data ?? []).map(rowToEntry)
   reconcileTimerState()
+  if (store.get('timerState')?.running) ensureFlushInterval()
   return currentEntries
 }
 
@@ -182,9 +184,12 @@ export async function startTimer(entryId: number): Promise<void> {
     })
   }
 
-  if (!flushInterval) {
-    flushInterval = setInterval(() => { flushActiveTime() }, 10_000)
-  }
+  ensureFlushInterval()
+}
+
+/** Saves the running time every 10 s (also after an app restart with a running timer). */
+function ensureFlushInterval(): void {
+  if (!flushInterval) flushInterval = setInterval(() => { void flushActiveTime() }, 10_000)
 }
 
 export async function pauseTimer(): Promise<void> {
@@ -234,28 +239,23 @@ export async function stopTimer(): Promise<{ id: number; ms: number } | null> {
 }
 
 export async function flushActiveTime(): Promise<void> {
-  const state = store.get('timerState') as TimerState | null
-  if (!state?.running || state.startedAt === null || state.activeEntryId === null) return
+  const step = flushStep(store.get('timerState') as TimerState | null, Date.now())
+  if (!step) return
+  const idx = currentEntries.findIndex((e) => e.id === step.state.activeEntryId)
+  if (idx === -1) return // entries not loaded yet: time keeps counting from startedAt
 
-  const now = Date.now()
-  const elapsed = now - state.startedAt
-  const idx = currentEntries.findIndex((e) => e.id === state.activeEntryId)
-  if (idx === -1) return
-
-  console.log('[FLUSH]', state.activeEntryId, 'baseMs:', state.baseMs, 'elapsed:', elapsed, 'newMs:', state.baseMs + elapsed)
-
+  // Update the timer state before any await: a pause or stop that happens while the
+  // save is in flight must not be overwritten by this flush (it restarted the timer).
+  store.set('timerState', step.state)
   const updated: TimeEntry = {
     ...currentEntries[idx],
-    ms: state.baseMs + elapsed,
-    updatedAt: new Date(now).toISOString(),
+    ms: step.ms,
+    updatedAt: new Date().toISOString(),
     lastTrackedDate: localDateStr(),
   }
+  currentEntries[idx] = updated
   recordTrackedDay(updated.id)
   await saveEntry(updated)
-  currentEntries[idx] = updated
-
-  // Reset startedAt and advance baseMs so next flush measures from now
-  store.set('timerState', { ...state, startedAt: now, baseMs: state.baseMs + elapsed })
 }
 
 export function getTimerState(): TimerState | null {

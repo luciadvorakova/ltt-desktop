@@ -87,15 +87,15 @@ Renderer hook useEntries ──window.ltt.saveEntry──▶ preload ──invok
 Sign-out (`auth:signOut`) only signs out of Supabase and clears `session`; Jira/GCal tokens stay in local settings.
 
 ## Timer lifecycle
-State lives in main (`store.timerState`); the renderer (`useTimer`) only displays `baseMs + (now − startedAt)` with a 500 ms tick and re-reads state on `window-show`.
+State lives in main (`store.timerState`); the renderer (`useTimer`) only displays it: a 500 ms clock tick plus `timerLiveMs(state, now)` (`src/shared/timer.ts`), always computed from one state snapshot at render time, and re-reads state on `window-show`. The Today total uses `totalWithLive` (live time for the active entry, saved `ms` for the rest).
 
 1. **Start** (`timer:start`): if another entry is active, renderer first calls `timer:stop` (saves it). Resuming the same paused entry uses `max(baseMs, entry.ms)`; otherwise `baseMs = entry.ms` (fetched from Supabase if not cached). Starts a 10 s flush interval.
-2. **Flush** (every 10 s while running): saves `ms = baseMs + elapsed`, `lastTrackedDate = today (local)`, adds today to `trackedDays`, then advances `baseMs`/`startedAt`.
+2. **Flush** (every 10 s while running, `flushStep`): first advances `baseMs`/`startedAt` in the store (synchronously, so a pause/stop during the save is not overwritten), then saves `ms`, `lastTrackedDate = today (local)` and adds today to `trackedDays`.
 3. **Pause**: `baseMs += elapsed`, `running=false, paused=true`, saves entry with `lastTrackedDate` (+ `trackedDays`).
 4. **Stop** (only used when switching entries): flush if running, or save paused `baseMs`; clears `timerState`.
 5. **setBase** (manual time edit on the active entry): paused → new `baseMs`; running → new `baseMs` and `startedAt = now`. The renderer then refreshes timer state.
 6. **On load** `reconcileTimerState`: clears a paused state whose entry is gone or whose saved `ms ≥ baseMs`.
-7. After an app restart with a running timer, `startedAt` is still the original time, so time while the app was closed (or the Mac slept) is counted. The flush interval isn't restarted until the next start.
+7. After an app restart with a running timer, `startedAt` is still the original time, so time while the app was closed (or the Mac slept) is counted. `loadEntries` restarts the flush interval.
 
 ## Google Calendar sync
 `syncGoogleCalendar({force?})` is single-flight. Without `force` it returns early if the last sync was less than 1 h ago on the same local day (`gcalLastSyncAt`, `gcalLastSyncDate`). Called on window show, every 5 min (so effectively hourly), forced at the day rollover, by `gcal:sync` and after `gcal-auth-success`.

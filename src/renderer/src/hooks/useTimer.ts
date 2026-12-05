@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { TimerState } from '../../../types/index'
 import { useLtt } from './useLtt'
+import { timerLiveMs } from '../../../shared/timer'
 
 interface UseTimerResult {
   timerState: TimerState | null
-  elapsed: number
+  /** Current time of the active entry, computed from one timer-state snapshot. */
+  liveMs: number
+  /** Clock used for liveMs (ticks every 500 ms while running). */
+  now: number
   start: (entryId: number) => Promise<{ id: number; ms: number } | null>
   pause: () => Promise<void>
   stop: () => Promise<{ id: number; ms: number } | null>
@@ -14,24 +18,21 @@ interface UseTimerResult {
 export function useTimer({ patchEntry }: { patchEntry: (id: number, ms?: number) => void }): UseTimerResult {
   const ltt = useLtt()
   const [timerState, setTimerState] = useState<TimerState | null>(null)
-  const [elapsed, setElapsed] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const refreshState = useCallback(async () => {
     const state = await ltt.getTimerState()
+    setNow(Date.now())
     setTimerState(state)
     return state
   }, [ltt])
 
-  // Tick interval — updates elapsed every 500ms from startedAt
+  // Clock tick while running. The shown time is derived from timerState + now at render time.
   useEffect(() => {
     if (intervalRef.current) clearInterval(intervalRef.current)
-    if (timerState?.running && timerState.startedAt !== null) {
-      intervalRef.current = setInterval(() => {
-        setElapsed(Date.now() - (timerState.startedAt as number))
-      }, 500)
-    } else {
-      setElapsed(0)
+    if (timerState?.running) {
+      intervalRef.current = setInterval(() => setNow(Date.now()), 500)
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
@@ -51,7 +52,6 @@ export function useTimer({ patchEntry }: { patchEntry: (id: number, ms?: number)
   }, [ltt, refreshState])
 
   const start = useCallback(async (entryId: number): Promise<{ id: number; ms: number } | null> => {
-    setElapsed(0)
     const prevSaved = timerState?.activeEntryId && timerState.activeEntryId !== entryId
       ? await ltt.stopTimer()
       : null
@@ -76,5 +76,7 @@ export function useTimer({ patchEntry }: { patchEntry: (id: number, ms?: number)
     return result
   }, [ltt, refreshState])
 
-  return { timerState, elapsed, start, pause, stop, refresh: refreshState }
+  const liveMs = timerLiveMs(timerState, now)
+
+  return { timerState, liveMs, now, start, pause, stop, refresh: refreshState }
 }
