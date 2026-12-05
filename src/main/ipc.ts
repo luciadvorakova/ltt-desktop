@@ -12,6 +12,7 @@ import { closeStandupNotification } from './notification-window'
 import {
   loadEntries,
   saveEntry,
+  saveEntries,
   startTimer,
   pauseTimer,
   stopTimer,
@@ -77,6 +78,8 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
       cancelMeetingNotifications(entry.gcalEventId)
     }
   })
+
+  ipcMain.handle('entries:saveMany', (_event, entries: TimeEntry[]) => saveEntries(entries))
 
   ipcMain.handle('entries:delete', async (_event, id: number) => {
     if (!store.get('session')) return

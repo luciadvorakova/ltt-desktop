@@ -9,6 +9,7 @@ interface LttAPI {
   // ENTRIES
   loadEntries: (userId: string) => Promise<TimeEntry[]>
   saveEntry:   (entry: TimeEntry) => Promise<void>
+  saveEntries: (entries: TimeEntry[]) => Promise<void>
   deleteEntry: (id: number) => Promise<void>
 
   // TIMER

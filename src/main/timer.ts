@@ -102,36 +102,43 @@ export async function loadEntries(userId: string): Promise<TimeEntry[]> {
 }
 
 export async function saveEntry(entry: TimeEntry): Promise<void> {
-  if (!store.get('session')) return
+  await saveEntries([entry])
+}
+
+/** Upserts several entries in one request (e.g. a reordered list). */
+export async function saveEntries(list: TimeEntry[]): Promise<void> {
+  if (list.length === 0 || !store.get('session')) return
   await ensureSession()
   const { data: { user } } = await supabase.auth.getUser()
   const userId = user?.id
   if (!userId) return
 
-  // Preserve lastTrackedDate if the incoming entry doesn't carry it
-  // (renderer-initiated saves may have a stale/undefined value that would
-  //  otherwise null out a date the timer already stamped)
-  const existing = currentEntries.find(e => e.id === entry.id)
-  if (!entry.lastTrackedDate && existing?.lastTrackedDate) {
-    entry = { ...entry, lastTrackedDate: existing.lastTrackedDate }
-  }
-  // Same for the list position: an older copy without sortOrder must not reset it
-  if (entry.sortOrder === undefined && existing?.sortOrder !== undefined) {
-    entry = { ...entry, sortOrder: existing.sortOrder }
-  }
+  const prepared = list.map(incoming => {
+    let entry = incoming
+    const existing = currentEntries.find(e => e.id === entry.id)
+    // Renderer copies may lack lastTrackedDate (the timer stamps it in main): don't null it out
+    if (!entry.lastTrackedDate && existing?.lastTrackedDate) {
+      entry = { ...entry, lastTrackedDate: existing.lastTrackedDate }
+    }
+    // Same for the list position: an older copy without sortOrder must not reset it
+    if (entry.sortOrder === undefined && existing?.sortOrder !== undefined) {
+      entry = { ...entry, sortOrder: existing.sortOrder }
+    }
+    return entry
+  })
 
-  const row = entryToRow(entry, userId)
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('time_entries')
-    .upsert(row, { onConflict: 'id' })
-  console.log('[SAVE]', entry.id, entry.ms, error?.message ?? 'ok', data)
+    .upsert(prepared.map(e => entryToRow(e, userId)), { onConflict: 'id' })
   if (error) {
-    console.error('[timer] saveEntry error:', error)
+    console.error('[timer] saveEntries error:', error.message)
     return
   }
-  const idx = currentEntries.findIndex((e) => e.id === entry.id)
-  if (idx > -1) currentEntries[idx] = entry
-  else currentEntries.push(entry)
+  for (const entry of prepared) {
+    const idx = currentEntries.findIndex(e => e.id === entry.id)
+    if (idx > -1) currentEntries[idx] = entry
+    else currentEntries.push(entry)
+  }
 }
 
 // ---- Timer ----

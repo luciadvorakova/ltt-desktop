@@ -7,6 +7,7 @@ interface UseEntriesResult {
   entries:     TimeEntry[]
   addEntry:    (entry: TimeEntry) => Promise<TimeEntry>
   updateEntry: (entry: TimeEntry) => Promise<void>
+  updateEntries: (entries: TimeEntry[]) => Promise<void>
   deleteEntry: (id: number) => Promise<void>
   reload:      () => Promise<void>
   patchEntry:  (id: number, ms?: number, clientName?: string) => void
@@ -83,6 +84,19 @@ export function useEntries(): UseEntriesResult {
     setEntries(prev => prev.map(e => (e.id === entry.id ? entry : e)))
   }, [ltt])
 
+  /** Saves several entries in one request (e.g. after drag-reorder). */
+  const updateEntries = useCallback(async (list: TimeEntry[]) => {
+    if (list.length === 0) return
+    const byId = new Map(list.map(e => [e.id, e]))
+    entriesRef.current = entriesRef.current.map(e => byId.get(e.id) ?? e)
+    setEntries(prev => prev.map(e => byId.get(e.id) ?? e))
+    try {
+      await ltt.saveEntries(list)
+    } catch (e) {
+      console.error('[useEntries] saveEntries error:', e)
+    }
+  }, [ltt])
+
   const deleteEntry = useCallback(async (id: number) => {
     await ltt.deleteEntry(id)
     await ltt.addDeletedId(id)
@@ -102,5 +116,5 @@ export function useEntries(): UseEntriesResult {
     })
   }, [])
 
-  return { entries, addEntry, updateEntry, deleteEntry, reload, patchEntry }
+  return { entries, addEntry, updateEntry, updateEntries, deleteEntry, reload, patchEntry }
 }

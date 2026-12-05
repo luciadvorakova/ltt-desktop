@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('ltt', {
   // ---- ENTRIES ----
   loadEntries:   (userId: string)         => ipcRenderer.invoke('entries:load', userId),
   saveEntry:     (entry: TimeEntry)       => ipcRenderer.invoke('entries:save', entry),
+  saveEntries:   (entries: TimeEntry[])   => ipcRenderer.invoke('entries:saveMany', entries),
   deleteEntry:   (id: number)             => ipcRenderer.invoke('entries:delete', id),
 
   // ---- TIMER ----

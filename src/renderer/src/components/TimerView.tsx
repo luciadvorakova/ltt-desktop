@@ -287,7 +287,7 @@ type GroupedItem =
 
 export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { standupOpen?: boolean; onStandupClose?: () => void } = {}) {
   const ltt = useLtt()
-  const { entries, patchEntry, deleteEntry, addEntry, updateEntry } = useEntries()
+  const { entries, patchEntry, deleteEntry, addEntry, updateEntry, updateEntries } = useEntries()
   const { timerState, elapsed, start, pause, refresh: refreshTimer } = useTimer({ patchEntry })
   const { settings, updateSetting } = useSettings(entries)
   const theme = (document.documentElement.getAttribute('data-theme') ?? 'dark') as 'dark' | 'light'
@@ -449,11 +449,13 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
     const result = reorder(dragOrderedEntries ?? orderedEntries, fromId, toId)
     if (!result) return
     setDragOrderedEntries(result.order)
-    // Renumber the whole tab so entries without a position (e.g. meetings) can't make it jump
-    for (const { id, sortOrder } of result.changed) {
+    // Renumber the whole tab (one request) so entries without a position (e.g. meetings) can't make it jump
+    const updatedAt = new Date().toISOString()
+    const changed = result.changed.flatMap(({ id, sortOrder }) => {
       const e = entries.find(x => x.id === id)
-      if (e) await updateEntry({ ...e, sortOrder, updatedAt: new Date().toISOString() })
-    }
+      return e ? [{ ...e, sortOrder, updatedAt }] : []
+    })
+    await updateEntries(changed)
     setDragOrderedEntries(null)
   }
 
