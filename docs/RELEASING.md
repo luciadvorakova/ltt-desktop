@@ -33,7 +33,7 @@ bash -c 'set -a; source .env; set +a
 
 - Only an **arm64 dmg** is built, named `Digismoothie-Time-Tracker-${version}-${arch}.dmg` (no spaces, so GitHub does not rename it).
 - `publish`: GitHub `luciadvorakova/ltt-desktop`, `releaseType: release` (published, not a draft, so it becomes "latest").
-- Signing: no Apple Developer ID (decided 2026-12-05, internal tool). `mac.identity: null` + `afterPack: scripts/adhoc-sign.cjs` ad-hoc signs the app (`codesign --sign -`). Without it the signature is broken and the app will not launch on Apple Silicon. Gatekeeper still warns on first open (right-click → Open).
+- Signing: no Apple Developer ID (decided 2026-12-05, internal tool). `mac.identity: null` + `afterPack: scripts/adhoc-sign.cjs` ad-hoc signs the app (`codesign --sign -`). Without it the signature is broken and the app will not launch on Apple Silicon. Gatekeeper blocks the first open ("Not Opened"): Done → System Settings → Privacy & Security → Open Anyway (right-click → Open no longer works on recent macOS). Or `xattr -dr com.apple.quarantine "/Applications/Digismoothie Time Tracker.app"`.
 - `electron-builder.json5` is an unused template; package.json wins.
 - Local build without publishing: `./build.sh` (loads `.env`, output in `dist/`).
 
