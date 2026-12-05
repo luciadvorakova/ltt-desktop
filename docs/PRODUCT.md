@@ -25,20 +25,29 @@ This describes what the app does, from the user's point of view. A refactor must
   - *Jira task*: search Jira (by key like `ABC-123` or by text). Shows your ★ Favourites and Recent Jira tasks when the search is empty. Picking an issue creates a task named after it; the client badge is filled in automatically from the Jira parent issue's client field. ☆/★ adds or removes favourites.
   - *Manual*: type a name, press Enter or Add.
   - *Recent*: tick several previous tasks and add them all at once (copies name, description, Jira key, client). All ticked tasks are added (fixed: previously some could be lost).
-- New tasks go to the **bottom** of the list (below the other tasks that have a position), into the tab you are currently on. Tasks keep their place: they don't jump after the client name is filled in (fixed).
-  - ❓A Calendar meetings have no position of their own: they are listed **below** your tasks, the latest meeting first. A new task therefore appears above the meetings. Should meetings instead be in time order (earliest first), and should new tasks go below them?
+- New tasks go to the **bottom** of the list, into the tab you are currently on. Tasks keep their place: they don't jump after the client name is filled in (fixed).
+- **Calendar meetings** are listed in time order (earliest first). A newly imported meeting goes to the bottom, or just before a later meeting that is already in the list, so tasks you add afterwards land below the meetings. ✅ (decided)
 - **Description**: click the line under the name, type, Enter or click away to save; Esc cancels.
 - **Reorder**: drag and drop within a tab. The order is remembered (the whole list is saved at once).
-- **••• menu** on each task:
-  - Move to Today / Tomorrow / Later.
-  - *Add time manually* and *Edit tracked time* (in minutes). Today tab only. Also works while the task is running: the timer continues from the new value (fixed).
-  - *Send to Jira* (Today tab only, needs a Jira key and some time). See "Send to Jira".
-  - *Link to Jira* / *Change Jira link*: pick an issue; the task takes the issue's name, the old name becomes the description (if there was none). Works on all tabs (fixed).
-  - *Add task* (Jira tasks only): new empty entry under the same Jira issue, ready for a description.
-  - *Edit description*, *Add to favourites* (Jira tasks).
-  - *Duplicate as new task*: copy with zero time, in the **same tab** as the original (fixed; was always Today).
-  - *Remove from timer*: hides the task from the timer, but its time stays in History and Weekly.
-  - *Delete task*: deletes it everywhere. A deleted calendar meeting is not imported again, and neither is a meeting with the same name that day.
+
+### ••• menu
+Shown actions depend on the tab and the task. ✅ (reviewed 2026-12-05)
+
+| Action | Shown when | What it does |
+|---|---|---|
+| Move to Today / Tomorrow / Later | always (except the current tab) | Moves the task to the **bottom** of that tab. Moving the running task away from Today stops its timer (time is saved). Dragging a task onto a tab name does the same. |
+| Add time manually / Edit tracked time | Today tab, task **not sent** to Jira | Minutes. Works while running: the timer continues from the new value. |
+| Send to Jira | Today tab, task has a Jira key, has time, **not sent yet** | Logs the time (see "Send to Jira"). If the task is running, the timer is stopped first and the up-to-date time is sent. |
+| Link to Jira | task has no Jira key | Pick an issue; the task takes its name, the old name becomes the description (if empty). |
+| Change Jira link | task has a Jira key and is **not sent** | Same picker. (After sending, the worklog is already on the old issue.) |
+| Add task | task has a Jira key | New empty task under the same Jira issue, in the same tab; the cursor goes into its description. |
+| Edit description | always | Puts the cursor into the description (opens a collapsed group). |
+| Add to favourites / Remove from favourites | task has a Jira key | Whichever applies. |
+| Duplicate as new task | always | Copy with zero time, in the same tab, at the bottom. |
+| Remove from timer | Today tab | Hides the task; its time stays in History and Weekly. Stops its timer if running. |
+| Delete task | always | Deletes it everywhere (stops its timer if running). A deleted calendar meeting is not imported again, and neither is a meeting with the same name that day. |
+
+Fixed in the review: Edit description didn't put the cursor in the field; sent tasks could be sent to Jira twice (duplicate worklog); deleting / removing / moving the running task left the timer counting; Add to favourites showed for tasks that were already favourites.
 
 ## Today / Tomorrow / Later tabs
 - **Today**: tasks for today, with ▶/⏸, times and the footer. Unsent tasks stay first; tasks already sent to Jira are dimmed with ✓ and shown below.
@@ -76,7 +85,7 @@ This describes what the app does, from the user's point of view. A refactor must
   - 🚨 **Possible problems** and 🙋 **I would like to share**: optional free text.
 - "↑ Send to Slack" posts the message via the company proxy, mentioning your Slack member ID (set in Settings). Empty sections are sent as "—". On success, today is remembered as "standup sent" and the reminder stops.
 - If sending fails, the standup screen stays open with everything you typed and a red message, so you can retry. ✅ (decided; fixed)
-- ❓B Settings → section **SLACK STANDUP** → field **Channel** (scroll down in Settings, below Connections). It is only displayed in the standup header ("#standup" when empty); the message always goes to the channel set in the company proxy, and the reminder popup always says "#ag_standups" / "Due by 11:00 AM". Proposal: remove the Channel field and show "#ag_standups" in the standup header. OK?
+- The standup goes to **#ag_standups** (fixed on the company proxy); the standup screen shows that name. ✅ (decided; the Channel setting was removed)
 - **Reminder**: on weekdays from **10:30**, if the standup wasn't sent today:
   - a popup in the top-right corner ("Don't forget your standup", ✕ or "↑ Send standup"), at most once a day per app run;
   - a "Standup not sent" notification (red badge on the avatar). Dismissing it hides it for the rest of the day.
@@ -112,14 +121,18 @@ Checked every minute and right after the Mac wakes, so it also happens if the Ma
 ## Settings
 - **Notifications** (if any): Jira disconnected, Google Calendar not connected, Standup not sent, each with an action button and Dismiss.
 - **Connections**: Jira and Google Calendar, Connect/Disconnect, showing the connected email.
-- **Slack standup**: Channel (see ❓B) and Member ID, each with Save.
+- **Slack standup**: Member ID, with Save.
 - **Timer**: "Keep tasks until manually removed".
 - **Appearance**: Dark / Light.
+- **App**: current version; **Download** when a newer version exists, otherwise **Check for updates**.
 - **Sign out**.
 - Settings (favourites, client colours, theme, connections) are saved to your account, so they follow you to another Mac.
 - Client badge colours are assigned automatically, one colour per client.
 
 ## Updates
-- The app tries to self-update from GitHub on start, but this cannot work: macOS only installs updates for apps signed with an Apple Developer certificate, and we won't buy one, because this is an internal tool. ✅ (decided: no Apple Developer account)
-- Today everyone installs new versions by downloading the dmg from GitHub by hand.
-- ❓C Proposal: replace self-update with a small **"New version available: Download"** notice in the app (opens the GitHub download page), so people know when to update. OK?
+- The app cannot update itself: macOS only installs updates for apps signed with an Apple Developer certificate, and we won't buy one (internal tool). ✅ (decided)
+- Instead, the app checks GitHub for a newer version when it starts and every 6 hours. If there is one:
+  - a **"New version available"** notification appears (red badge on the avatar) with **Download**;
+  - Settings → **App** shows the new version with **Download**. ✅ (decided)
+- Download opens the dmg of the new version in the browser (or the GitHub release page if the dmg isn't attached). You install it by hand as before.
+- Dismissing the notification hides it until the app restarts; the Download button in Settings stays.

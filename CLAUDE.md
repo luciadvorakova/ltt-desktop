@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Project
-LTT Desktop ("Digismoothie Time Tracker") is a macOS menu-bar time tracker built with Electron + React + Vite (TypeScript). Users sign in with Google via Supabase; time entries and settings live in Supabase (`time_entries`, `user_settings`). It connects to Jira (Atlassian OAuth 3LO) to search issues and log worklogs, imports Google Calendar meetings as entries (with meeting popups), and posts a daily standup to Slack through a small proxy (`ltt-proxy.onrender.com`). Builds are published as GitHub releases and installed by hand (internal tool, not Apple-signed, so `electron-updater` cannot self-update; see docs/RELEASING.md).
+LTT Desktop ("Digismoothie Time Tracker") is a macOS menu-bar time tracker built with Electron + React + Vite (TypeScript). Users sign in with Google via Supabase; time entries and settings live in Supabase (`time_entries`, `user_settings`). It connects to Jira (Atlassian OAuth 3LO) to search issues and log worklogs, imports Google Calendar meetings as entries (with meeting popups), and posts a daily standup to Slack through a small proxy (`ltt-proxy.onrender.com`). Builds are published as GitHub releases and installed by hand (internal tool, not Apple-signed); the app shows a "New version available" notice (see docs/RELEASING.md).
 
 Docs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how it works), [docs/PRODUCT.md](docs/PRODUCT.md) (behaviour that must be preserved), [docs/RELEASING.md](docs/RELEASING.md) (how to ship).
 
@@ -46,15 +46,14 @@ Docs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how it works), [docs/PRODUCT
 Still open:
 - GCal token refresh treats only `invalid_grant` as rejection (Jira handles 400/401/403).
 - `JIRA_CLIENT_SECRET`, `GOOGLE_CLIENT_SECRET`, `LTT_PROXY_SECRET` are inlined into `dist-electron/index.js` by `vite.config.ts` `define` and ship in the public dmg.
-- `TimerView.tsx` is ~1500 lines: BottomSheet, JiraRow, RecentRow, add panel, link-to-Jira modal, grouped cards and drag-and-drop all inline; the Jira picker UI is duplicated between the add panel and the link modal.
+- `TimerView.tsx` is ~1550 lines: BottomSheet, JiraRow, RecentRow, add panel, link-to-Jira modal, grouped cards and drag-and-drop all inline; the Jira picker UI is duplicated between the add panel and the link modal.
 - `useSettings` keeps per-instance state; it is instantiated in TimerView, StandupView, SettingsView, HistoryView, useNotifications and useTheme (twice). Each copy loads and pulls from Supabase on its own, and writes in one copy don't reach the others (e.g. GCal connect doesn't clear the "not connected" badge until reload).
 - Remaining duplicated helpers (use `src/shared/`): local-date string in index.ts (standup reminder) and useNotifications; meeting time format (TimerView, notification.tsx); `MenuItem`/`EntryMenu`/`parseMin` (TimerView, HistoryView); JWT-decode for userId (App, useEntries, useSettings, TimerView, SettingsView).
 - The `user_settings` upsert is copy-pasted in 6 places (ipc.ts, jira-auth.ts ×2, gcal-auth.ts ×2, gcal.ts); the Jira refresh one omits `client_colors`/`theme`.
 - IPC channel names are string literals repeated in ipc.ts, preload.ts and the hand-written `LttAPI` interface in useLtt.ts.
 - Mixed naming / mapping: `rowToEntry`/`entryToRow` in timer.ts, but gcal.ts builds insert/update rows itself; `entryToRow` omits `gcal_event_id`/`gcal_end_time`; `TimeEntry` has both `gcalEndTime` and `gcal_end_time`; `settings:pull` maps snake_case and camelCase variants by hand.
 - `jira-auth-expired` / `gcal-auth-expired` events are sent to the renderer but nobody listens.
-- Auto-update (`electron-updater`) cannot work without Apple signing, and Lucia decided not to buy a Developer ID (see RELEASING.md). Pending decision on replacing it with a "new version available" notice.
 - console.log in many places (main, hooks, `[FAV]` in TimerView).
-- Dead code: `src/main/supabase.ts` `ensureSession` (unused duplicate), `src/renderer/src/lib/supabase.ts` (unused), `electron-builder.json5` (template; package.json `build` wins), template README, `index.html` title "Vite + React + TS", `window.ipcRenderer` typing in electron-env.d.ts, top-level `jira*` keys in the store schema, `main-process-message` event, `executeJavaScript('window.ltt')` debug, unused `_name`/`_email` in App.tsx (lint errors), `carriedOver`/`untracked` fields never set to true, `patchEntry` mostly redundant now that `updateEntry` updates state.
+- Dead code: `src/main/supabase.ts` `ensureSession` (unused duplicate), `src/renderer/src/lib/supabase.ts` (unused), `electron-builder.json5` (template; package.json `build` wins), template README, `index.html` title "Vite + React + TS", `window.ipcRenderer` typing in electron-env.d.ts, top-level `jira*` keys in the store schema, `main-process-message` event, `executeJavaScript('window.ltt')` debug, `carriedOver`/`untracked` fields never set to true, `patchEntry` mostly redundant now that `updateEntry` updates state.
 - `deletedIds` / `deletedEntryNames` grow forever in the local store.
 - E2E: only the grouping test cleans up; other tests leave "Test Task …" rows (not `E2E-` prefixed) in the test account, and the drag test reorders that account's real Today list.

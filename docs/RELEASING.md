@@ -34,7 +34,7 @@ Checked against GitHub on 2026-12-05:
 
 So today everyone updates by downloading the dmg from GitHub by hand.
 
-**Decision (2026-12-05):** no Apple Developer account. It is an internal tool, so updates stay manual (download the dmg). Self-update via `electron-updater` will therefore never work. Open proposal (PRODUCT.md ❓C): replace it with an in-app "New version available" notice that links to the release.
+**Decision (2026-12-05):** no Apple Developer account. It is an internal tool, so updates stay manual (download the dmg). `electron-updater` was removed. Instead the app checks `releases/latest` on GitHub and shows a "New version available → Download" notice (see `src/main/update-check.ts`). For that to work: the release tag must be `v<version>` and be the **latest** release, and the attached dmg name must contain the version (otherwise the notice links to the release page).
 
 ### Checklist until automation exists
 1. `npm run build`, `npm run test:unit` and `npm test` pass.
@@ -48,7 +48,7 @@ So today everyone updates by downloading the dmg from GitHub by hand.
 TODO (next step):
 - [ ] Workflow on tag push `v*` (macOS runner): `npm ci` → `npm run build` → `npm run test:unit` → `electron-builder --mac --publish always`, so the dmg attached to a release is always the one built from that tag (fixes the off-by-one releases). E2E needs a display and a test account: run locally before tagging, or add later.
 - [ ] GitHub secrets: `JIRA_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LTT_PROXY_SECRET` (+ `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` if E2E runs in CI); `GH_TOKEN` is provided by Actions. No Apple signing (decided).
-- [ ] Decide whether to drop the x64 zip / `latest-mac.yml` (only useful for self-update) or keep them for a "new version available" check (❓C).
+- [ ] Drop the x64 zip / `latest-mac.yml` targets (only useful for self-update, which is gone).
 - [ ] Release notes in the release body (what changed, in plain language).
 - [ ] Add a version-bump helper (`npm version patch` → tag → push).
 - [ ] Longer term: move OAuth client secrets out of the bundle (e.g. exchange tokens through the proxy).

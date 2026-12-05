@@ -6,7 +6,7 @@ How LTT Desktop works today. For user-facing behaviour see [PRODUCT.md](PRODUCT.
 
 | Layer | Path | Role |
 |---|---|---|
-| Main (Node) | `src/main/` | Owns all state and all network access: Supabase, Jira, Google, Slack proxy, local store, timer, popups, auto-update. |
+| Main (Node) | `src/main/` | Owns all state and all network access: Supabase, Jira, Google, Slack proxy, local store, timer, popups, update check. |
 | Preload | `src/preload/preload.ts` | Exposes `window.ltt` via `contextBridge`. Thin `ipcRenderer.invoke/send/on` wrappers, no logic. Also loaded into popup windows. |
 | Renderer (React) | `src/renderer/src/` | Menu-bar window UI (380×600). Never talks to Supabase directly; everything goes through `window.ltt`. |
 | Popup renderer | `src/renderer/notification.tsx` | Separate Vite entry (`notification.html`) for meeting / standup popups; reads its data from URL query params. |
@@ -19,7 +19,8 @@ Build: `vite-plugin-electron` bundles `src/main/index.ts` → `dist-electron/ind
 
 | Module | Owns |
 |---|---|
-| `index.ts` | App bootstrap: `ltt://` protocol, tray icon, `menubar` window, auto-update, starts refresh intervals, wires auth emitters → renderer events, window `show` handler (refresh tokens, GCal sync), 5-min calendar check, starts the day rollover, global shortcuts (`⌘⇧T` toggle window, `⌘⇧I` devtools), **standup reminder** check (every 60 s). |
+| `index.ts` | App bootstrap: `ltt://` protocol, tray icon, `menubar` window, update check, starts refresh intervals, wires auth emitters → renderer events, window `show` handler (refresh tokens, GCal sync), 5-min calendar check, starts the day rollover, global shortcuts (`⌘⇧T` toggle window, `⌘⇧I` devtools), **standup reminder** check (every 60 s). |
+| `update-check.ts` | Checks the latest GitHub release (start + every 6 h), compares with `app.getVersion()`, sends `update-available`; `app:getUpdateInfo` / `app:checkForUpdate`. Replaces `electron-updater` (unsigned app cannot self-update). |
 | `day-rollover.ts` | **New day**: every 60 s and on wake, if the local date ≠ `lastRolloverDate`, moves Tomorrow → Today (see below). |
 | `store.ts` | `electron-store` instance (local JSON). Sets `userData/dev` for unpackaged builds **before** `new Store()`. |
 | `supabase.ts` | Supabase client (anon key, `persistSession: false`, `autoRefreshToken: false`, `ws` transport). Also an unused duplicate `ensureSession`. |
@@ -63,7 +64,7 @@ Renderer hook useEntries ──window.ltt.saveEntry──▶ preload ──invok
 ```
 
 - **Load**: `useEntries.reload()` decodes userId from the JWT → `entries:load` → `loadEntries` selects all rows for the user (ordered by `ts` desc), replaces `currentEntries`, runs `reconcileTimerState`, schedules meeting popups. The renderer drops `deletedIds` and merges: keeps the local copy if its `updatedAt` is newer or it is `jiraSent` locally; keeps local-only (optimistic) entries.
-- **Create**: `addEntry` assigns `sortOrder = max + 1000` (new entries go to the bottom; entries without sortOrder, e.g. meetings, sort after positioned ones, newest first), saves it, and returns the saved entry. Ids come from `newEntryId()` (unique even within one millisecond).
+- **Create**: `addEntry` assigns `sortOrder = max + 1000` (new entries go to the bottom; entries without sortOrder, e.g. meetings, sort after positioned ones, by time, earliest first; imported meetings get a position via `meetingSortOrder`), saves it, and returns the saved entry. Ids come from `newEntryId()` (unique even within one millisecond).
 - **Update**: `updateEntry` saves, then replaces the entry in state. Both the renderer and main `saveEntries` keep an existing `sortOrder` and `lastTrackedDate` when the incoming copy has none.
 - **Reorder**: drag renumbers the whole tab (1000, 2000, …) and saves the changed entries with one `entries:saveMany` request.
 - **Delete**: `entries:delete` deletes the row, records name + description in `deletedEntryNames` (local date) and the meeting id in `deletedGcalEventIds`, removes from `currentEntries`; renderer then adds the id to `deletedIds`.
@@ -103,7 +104,7 @@ State lives in main (`store.timerState`); the renderer (`useTimer`) only display
    - fetch `primary` events of that local day; valid = not all-day, not declined by me, ≥ 5 min;
    - load existing rows **from Supabase** (rows with `ts` in that day + rows with those event ids);
    - existing meetings of that day: event gone/invalid and entry untouched (`ms=0`, not sent, no Jira key, no description) → delete row, cancel popups; moved/renamed → update `ts`, `gcal_end_time`, `name` (kept if Jira-linked), `gcal_meet_link`, reschedule popups;
-   - new events: skip if same `gcalEventId` exists, an entry of that day has the same name/description, the id is in `deletedGcalEventIds`, or the name is in that day's `deletedEntryNames`; otherwise insert (`ms=0`, `ts=start`, `is_meeting=true`) and schedule popups (today only).
+   - new events get a `sort_order` from `meetingSortOrder` (before the first later positioned meeting of the tab, else the bottom); skip if same `gcalEventId` exists, an entry of that day has the same name/description, the id is in `deletedGcalEventIds`, or the name is in that day's `deletedEntryNames`; otherwise insert (`ms=0`, `ts=start`, `is_meeting=true`) and schedule popups (today only).
 3. Save `gcalLastSyncAt`, `gcalLastSyncDate` (local); push settings once per day. If anything changed, the caller sends `reload-entries`.
 
 ## Day rollover (`day-rollover.ts`)
@@ -118,7 +119,7 @@ The "Later" tab is never touched.
 - **Meeting popups** (`meeting-notifications.ts`): for today's meetings only, at start −10 min and −1 min. Scheduled on `entries:load`, after GCal sync, and at the day rollover for moved meetings. At fire time skipped if the entry is gone / removed from timer, or that popup was dismissed. Opening a new popup closes the previous one (one window at a time).
 - Popup actions: ✕ (`notification:close`, remembers dismissal per meeting+type), "Join meeting" (opens link), "Start tracking" on the 1-min popup (`notification:start-tracking` → main dismisses both popups for that meeting, sends `start-tracking-from-notification`, shows the window).
 - **Standup popup**: `checkStandupReminder` every 60 s; weekdays, at/after 10:30, `lastStandupDate ≠ today`, at most once per day per app run. ✕, "Send standup" (opens StandupView via `open-standup-from-notification`), or sending the standup closes it.
-- **In-app badge** (`useNotifications`, red count on the avatar): "Jira disconnected", "Google Calendar not connected", "Standup not sent" (same 10:30 weekday rule). Shown in Settings with Connect/Open and Dismiss. Standup dismissal persists for the day (`standupDismissedDate`); the others until the app restarts.
+- **In-app badge** (`useNotifications`, red count on the avatar): "Jira disconnected", "Google Calendar not connected", "Standup not sent" (same 10:30 weekday rule), "New version available" (Download). Shown in Settings with Connect/Open and Dismiss. Standup dismissal persists for the day (`standupDismissedDate`); the others until the app restarts.
 
 ## External services
 | Service | Used for | Config |
@@ -127,7 +128,7 @@ The "Later" tab is never touched.
 | Atlassian | OAuth, issue picker, projects, issue parent → `customfield_10252` (client name), worklog | Client id hardcoded, `JIRA_CLIENT_SECRET` from env at build time. |
 | Google | OAuth + Calendar v3 `primary` events | `GOOGLE_CLIENT_ID/SECRET` at build time. |
 | `ltt-proxy.onrender.com/standup` | Posts the standup to Slack (channel decided by the proxy) | Header `x-ltt-secret` = `LTT_PROXY_SECRET` (fallback literal). |
-| GitHub Releases | `electron-updater` | `build.publish` in package.json. |
+| GitHub Releases | "New version available" check (`api.github.com/repos/luciadvorakova/ltt-desktop/releases/latest`) | Tag `vX.Y.Z`; dmg name must contain the version to be linked directly. |
 
 ## Tests
 - `tests/core.spec.ts`: Playwright E2E launching `dist-electron/index.js` with `E2E_TEST_SESSION` (password sign-in of a test user from `.env`). With that env var set, main seeds the session, skips the dev `userData` redirect, and enables `e2e:createJiraEntry`.
