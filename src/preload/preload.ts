@@ -54,6 +54,8 @@ contextBridge.exposeInMainWorld('ltt', {
   gcalSync:   ()  => ipcRenderer.invoke('gcal:sync'),
 
   // ---- APP ----
+  getUpdateInfo:          ()              => ipcRenderer.invoke('app:getUpdateInfo'),
+  checkForUpdate:         ()              => ipcRenderer.invoke('app:checkForUpdate'),
   getDeletedIds:          ()              => ipcRenderer.invoke('app:getDeletedIds'),
   addDeletedId:           (id: number)   => ipcRenderer.invoke('app:addDeletedId', id),
   clearDeletedEntryNames: ()             => ipcRenderer.invoke('app:clearDeletedEntryNames'),

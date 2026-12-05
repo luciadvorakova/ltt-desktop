@@ -7,6 +7,7 @@ import { signInWithJira, signOutJira, getJiraStatus, searchJiraIssues, getJiraPr
 import { signInWithGCal } from './gcal-auth'
 import { syncGoogleCalendar, recordDeletedGcalEvent } from './gcal'
 import { localDateStr } from '../shared/dates'
+import { getUpdateInfo, checkForUpdate } from './update-check'
 import { scheduleMeetingNotifications, cancelMeetingNotifications } from './meeting-notifications'
 import { closeStandupNotification } from './notification-window'
 import {
@@ -270,6 +271,10 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
   })
 
   // ---- APP ----
+
+  ipcMain.handle('app:getUpdateInfo', () => getUpdateInfo())
+
+  ipcMain.handle('app:checkForUpdate', () => checkForUpdate(() => getWindow?.()))
 
   ipcMain.handle('app:getDeletedIds', () => store.get('deletedIds') ?? [])
 

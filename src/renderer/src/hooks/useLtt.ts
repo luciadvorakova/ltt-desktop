@@ -1,5 +1,12 @@
 import type { TimeEntry, UserSettings, TimerState } from '../../../types/index'
 
+export interface UpdateInfo {
+  currentVersion: string
+  latestVersion?: string
+  downloadUrl?: string
+  available: boolean
+}
+
 interface LttAPI {
   // AUTH
   signIn:      () => Promise<void>
@@ -44,6 +51,8 @@ interface LttAPI {
   gcalSync:   () => Promise<{ success: boolean; error?: string }>
 
   // APP
+  getUpdateInfo:          () => Promise<UpdateInfo>
+  checkForUpdate:         () => Promise<UpdateInfo>
   getDeletedIds:          () => Promise<number[]>
   addDeletedId:           (id: number) => Promise<void>
   clearDeletedEntryNames: () => Promise<void>

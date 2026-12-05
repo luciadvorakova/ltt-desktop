@@ -3,7 +3,6 @@ import { app, nativeImage, globalShortcut, powerMonitor } from 'electron'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { menubar } from 'menubar'
-import { autoUpdater } from 'electron-updater'
 import { handleAuthCallback, refreshSession, startSessionRefreshInterval, authEmitter, ensureSession } from './auth'
 import { jiraAuthEmitter, startJiraRefreshInterval, ensureJiraToken } from './jira-auth'
 import { gcalAuthEmitter, ensureGCalToken, startGCalRefreshInterval } from './gcal-auth'
@@ -11,6 +10,7 @@ import { syncGoogleCalendar } from './gcal'
 import { registerIpcHandlers } from './ipc'
 import { setupNotificationIpc, showStandupNotification } from './notification-window'
 import { startDayRollover } from './day-rollover'
+import { startUpdateChecks } from './update-check'
 import { store } from './store'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -63,10 +63,7 @@ let ipcRegistered = false
 mb.on('ready', () => {
   console.log('[MAIN] menubar ready')
   console.log('[MAIN] protocol registered:', app.isDefaultProtocolClient('ltt'))
-  autoUpdater.checkForUpdatesAndNotify()
-  autoUpdater.on('update-downloaded', () => {
-    autoUpdater.quitAndInstall()
-  })
+  startUpdateChecks(() => mb.window)
   // In E2E tests, pre-seed the session from env var so refreshSession() doesn't
   // clear it and so Supabase queries (loadEntries, saveEntry) have a valid session.
   const e2eSession = process.env.E2E_TEST_SESSION

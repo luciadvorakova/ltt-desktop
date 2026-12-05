@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useLtt } from './useLtt'
 import { useSettings } from './useSettings'
+import { useUpdateInfo } from './useUpdateInfo'
 
 function getLocalDateStr(): string {
   const d = new Date()
@@ -8,7 +9,7 @@ function getLocalDateStr(): string {
 }
 
 export type Notification = {
-  id: 'jira-disconnected' | 'gcal-disconnected' | 'standup-not-sent'
+  id: 'jira-disconnected' | 'gcal-disconnected' | 'standup-not-sent' | 'update-available'
   title: string
   message: string
   actionLabel: string
@@ -29,6 +30,7 @@ export function useNotifications({
   const [jiraConnected, setJiraConnected] = useState(true)
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set())
   const [standupDue, setStandupDue] = useState(false)
+  const { info: updateInfo, download: downloadUpdate } = useUpdateInfo()
 
   const todayStr = getLocalDateStr()
 
@@ -123,8 +125,17 @@ export function useNotifications({
         onAction: () => onOpenStandupRef.current(),
       })
     }
+    if (updateInfo?.available && !dismissedIds.has('update-available')) {
+      result.push({
+        id: 'update-available',
+        title: 'New version available',
+        message: `Version ${updateInfo.latestVersion} is ready (you have ${updateInfo.currentVersion}).`,
+        actionLabel: 'Download',
+        onAction: downloadUpdate,
+      })
+    }
     return result
-  }, [jiraConnected, gcalConnected, standupDue, standupDismissed, dismissedIds])
+  }, [jiraConnected, gcalConnected, standupDue, standupDismissed, dismissedIds, updateInfo, downloadUpdate])
 
   return { notifications, dismissNotification: dismiss, notificationCount: notifications.length }
 }

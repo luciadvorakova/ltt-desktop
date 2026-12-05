@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useSettings } from '../hooks/useSettings'
 import { useLtt } from '../hooks/useLtt'
 import { useTheme } from '../hooks/useTheme'
+import { useUpdateInfo } from '../hooks/useUpdateInfo'
 import type { Notification } from '../hooks/useNotifications'
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
@@ -44,6 +45,8 @@ export function SettingsView({
   const [slackUserId, setSlackUserId] = useState('')
   const [jiraStatus, setJiraStatus] = useState<{ connected: boolean; email?: string; cloudId?: string }>({ connected: false })
   const [gcalEmail, setGcalEmail] = useState<string | undefined>(undefined)
+  const { info: updateInfo, check: checkForUpdate, download: downloadUpdate } = useUpdateInfo()
+  const [checking, setChecking] = useState(false)
 
   useEffect(() => {
     if (settings) {
@@ -92,7 +95,7 @@ export function SettingsView({
             <div style={sectionLabelStyle}>Notifications</div>
             {notifications.map(n => (
               <div key={n.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 14px' }}>
-                <div style={{ width: 6, height: 6, borderRadius: '50%', background: n.id === 'standup-not-sent' ? '#e0a052' : '#e05252', flexShrink: 0, marginTop: 4 }} />
+                <div style={{ width: 6, height: 6, borderRadius: '50%', background: n.id === 'standup-not-sent' ? '#e0a052' : n.id === 'update-available' ? '#5b9dff' : '#e05252', flexShrink: 0, marginTop: 4 }} />
                 <div style={{ flex: 1 }}>
                   <div style={rowLabelStyle}>{n.title}</div>
                   <div style={rowSubStyle}>{n.message}</div>
@@ -236,6 +239,32 @@ export function SettingsView({
               </button>
             ))}
           </div>
+        </div>
+
+        <div style={dividerStyle} />
+
+        {/* APP */}
+        <div style={sectionLabelStyle}>App</div>
+
+        <div style={rowStyle}>
+          <div style={{ flex: 1 }}>
+            <div style={rowLabelStyle}>Version {updateInfo?.currentVersion ?? ''}</div>
+            {updateInfo?.available
+              ? <div style={connectedEmailStyle}>Version {updateInfo.latestVersion} is available</div>
+              : <div style={rowSubStyle}>{checking ? 'Checking…' : 'You have the latest version.'}</div>
+            }
+          </div>
+          {updateInfo?.available ? (
+            <button style={connectBtnStyle} onClick={downloadUpdate}>Download</button>
+          ) : (
+            <button
+              style={disconnectBtnStyle}
+              disabled={checking}
+              onClick={async () => { setChecking(true); try { await checkForUpdate() } finally { setChecking(false) } }}
+            >
+              Check for updates
+            </button>
+          )}
         </div>
 
         {/* Sign out */}

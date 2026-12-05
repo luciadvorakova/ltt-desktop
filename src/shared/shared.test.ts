@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { TimeEntry } from '../types/index'
 import { entryWorkDate, localDateStr, previousWorkingDay, worklogStarted } from './dates'
 import { formatMs, formatMsHHMM, formatMsShort } from './format'
+import { compareVersions } from './version'
 import {
   bulkSendEligible, groupByWorkDate, newEntryId, nextSortOrder, reorder,
   meetingSortOrder, sortTabEntries, standupAccomplished, todayTabEntries,
@@ -158,5 +159,13 @@ describe('filters', () => {
       ['2026-12-02', [1]],
       ['2026-12-01', [2]],
     ])
+  })
+})
+
+describe('compareVersions', () => {
+  it('compares numerically, ignoring a leading v', () => {
+    expect(compareVersions('v0.0.26', '0.0.25')).toBeGreaterThan(0)
+    expect(compareVersions('0.0.9', '0.0.10')).toBeLessThan(0)
+    expect(compareVersions('v1.0', '1.0.0')).toBe(0)
   })
 })
