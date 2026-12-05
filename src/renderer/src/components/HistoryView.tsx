@@ -2,38 +2,16 @@ import { useState, useMemo, useEffect } from 'react'
 import { useEntries } from '../hooks/useEntries'
 import { useSettings } from '../hooks/useSettings'
 import { getClientColor } from '../lib/clientColors'
-import type { TimeEntry } from '../../../types/index'
+import { addDays, entryWorkDate, localDateStr, parseDateStr } from '../../../shared/dates'
+import { formatMs, formatMsShort } from '../../../shared/format'
+import { bulkSendEligible, entryTab, groupByWorkDate } from '../../../shared/entries'
+import { BulkSendView } from './BulkSendView'
 
-const formatMs = (ms: number): string => {
-  const h = Math.floor(ms / 3600000)
-  const m = Math.floor((ms % 3600000) / 60000)
-  const s = Math.floor((ms % 60000) / 1000)
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
-
-const formatMsShort = (ms: number): string => {
-  const totalMins = Math.floor(ms / 60000)
-  const h = Math.floor(totalMins / 60)
-  const m = totalMins % 60
-  if (h === 0) return `${m}m`
-  if (m === 0) return `${h}h`
-  return `${h}h ${m}m`
-}
-
-function getDayKey(ts: number): string {
-  const d = new Date(ts)
-  return `${d.getFullYear()}-${String(d.getMonth()).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-function getDayLabel(ts: number): string {
-  const d = new Date(ts)
-  const today = new Date()
-  const yesterday = new Date(today)
-  yesterday.setDate(today.getDate() - 1)
-  const same = (a: Date, b: Date) =>
-    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-  if (same(d, today)) return 'TODAY'
-  if (same(d, yesterday)) return 'YESTERDAY'
+function getDayLabel(date: string): string {
+  const today = localDateStr()
+  if (date === today) return 'TODAY'
+  if (date === localDateStr(addDays(new Date(), -1))) return 'YESTERDAY'
+  const d = parseDateStr(date)
   const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
   const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
   return `${DAYS[d.getDay()]} — ${MONTHS[d.getMonth()]} ${d.getDate()}`
@@ -141,21 +119,28 @@ export function HistoryView() {
   const [openMenuId, setOpenMenuId] = useState<number | null>(null)
   const theme = (document.documentElement.getAttribute('data-theme') ?? 'dark') as 'dark' | 'light'
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, { ts: number; entries: TimeEntry[] }>()
-    for (const e of entries) {
-      if (e.ms < 1000) continue
-      const key = getDayKey(e.ts)
-      if (!map.has(key)) map.set(key, { ts: e.ts, entries: [] })
-      map.get(key)!.entries.push(e)
-    }
-    for (const group of map.values()) {
-      group.entries.sort((a, b) => b.ts - a.ts)
-    }
-    return Array.from(map.entries()).sort((a, b) => b[1].ts - a[1].ts)
-  }, [entries])
+  // Days are the days the time was tracked (lastTrackedDate), not creation days
+  const grouped = useMemo(() => groupByWorkDate(entries), [entries])
+
+  // Same pool and rules as bulk Send to Jira on the Timer (Today tab, last 7 days)
+  const sendPool = useMemo(() => entries.filter(e => entryTab(e) === 'today'), [entries])
+  const sendable = useMemo(() => bulkSendEligible(sendPool), [sendPool])
+  const [bulkDate, setBulkDate] = useState<string | null>(null)
 
   const menuEntry = openMenuId !== null ? entries.find(e => e.id === openMenuId) ?? null : null
+
+  if (bulkDate) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <BulkSendView
+          entries={sendPool}
+          initialChecked={sendable.filter(e => entryWorkDate(e) === bulkDate).map(e => e.id)}
+          updateEntry={updateEntry}
+          onBack={() => setBulkDate(null)}
+        />
+      </div>
+    )
+  }
 
   return (
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
@@ -165,18 +150,18 @@ export function HistoryView() {
             No entries yet
           </div>
         )}
-        {grouped.map(([key, { ts, entries: dayEntries }]) => {
+        {grouped.map(({ date, entries: dayEntries }) => {
           const totalMs = dayEntries.reduce((sum, e) => sum + e.ms, 0)
-          const hasUnsent = dayEntries.some(e => !e.jiraSent && !!e.jiraKey)
+          const hasUnsent = sendable.some(e => entryWorkDate(e) === date)
           return (
-            <div key={key}>
+            <div key={date}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 14px 6px', borderBottom: '1px solid var(--border-entry)', position: 'sticky', top: 0, background: 'var(--bg-card-solid)', backdropFilter: 'blur(8px)', zIndex: 10 }}>
                 <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                  {getDayLabel(ts)}
+                  {getDayLabel(date)}
                 </span>
                 <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
                   {hasUnsent && (
-                    <button style={{ fontSize: 9, padding: '3px 7px', borderRadius: 99, background: 'var(--accent-jira-bg)', border: '1px solid var(--accent-jira-border)', color: 'var(--accent-jira-text)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
+                    <button onClick={() => setBulkDate(date)} style={{ fontSize: 9, padding: '3px 7px', borderRadius: 99, background: 'var(--accent-jira-bg)', border: '1px solid var(--accent-jira-border)', color: 'var(--accent-jira-text)', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
                       ↑ Jira
                     </button>
                   )}

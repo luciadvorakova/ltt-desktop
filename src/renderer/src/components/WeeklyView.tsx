@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useEntries } from '../hooks/useEntries'
+import { entryWorkDate, localDateStr } from '../../../shared/dates'
+import { formatMsHHMM } from '../../../shared/format'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -12,20 +14,8 @@ function getMondayOf(date: Date): Date {
   return d
 }
 
-function dateToDayKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth()).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-function getDayKey(ts: number): string {
-  return dateToDayKey(new Date(ts))
-}
-
-function formatHHMM(ms: number): string {
-  const totalMins = Math.floor(ms / 60000)
-  const h = Math.floor(totalMins / 60)
-  const m = totalMins % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
+const dateToDayKey = localDateStr
+const formatHHMM = formatMsHHMM
 
 function formatNavLabel(monday: Date): string {
   const sunday = new Date(monday)
@@ -53,7 +43,8 @@ export function WeeklyView() {
   const msByDay = useMemo(() => {
     const map = new Map<string, number>()
     for (const e of entries) {
-      const key = getDayKey(e.ts)
+      // Time counts on the day it was tracked (lastTrackedDate), not the creation day
+      const key = entryWorkDate(e)
       map.set(key, (map.get(key) ?? 0) + e.ms)
     }
     return map
