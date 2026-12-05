@@ -818,7 +818,11 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
   if (standupOpen) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <StandupView entries={entries.filter(e => !e.tab || e.tab === 'today')} onBack={() => setStandupOpen(false)} />
+        <StandupView
+          entries={entries.filter(e => !e.tab || e.tab === 'today')}
+          todayEntries={sortTabEntries(todayEntries, 'today')}
+          onBack={() => setStandupOpen(false)}
+        />
       </div>
     )
   }

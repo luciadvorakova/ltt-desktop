@@ -2,13 +2,30 @@ import { store } from './store'
 import { supabase } from './supabase'
 import { ensureSession } from './auth'
 import type { TimeEntry, TimerState } from '../types/index'
+import { addDays, localDateStr } from '../shared/dates'
 
 let flushInterval: ReturnType<typeof setInterval> | null = null
 export let currentEntries: TimeEntry[] = []
 
-function localDateStr(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const TRACKED_DAYS_KEEP = 14
+
+/** Remembers that `entryId` was tracked today (lastTrackedDate only keeps the last day). */
+function recordTrackedDay(entryId: number): void {
+  const today = localDateStr()
+  const all = store.get('trackedDays') ?? {}
+  if (all[String(entryId)]?.includes(today)) return
+  const oldest = localDateStr(addDays(new Date(), -TRACKED_DAYS_KEEP))
+  const pruned: Record<string, string[]> = {}
+  for (const [id, days] of Object.entries(all)) {
+    const kept = days.filter(d => d >= oldest)
+    if (kept.length) pruned[id] = kept
+  }
+  pruned[String(entryId)] = [...(pruned[String(entryId)] ?? []), today]
+  store.set('trackedDays', pruned)
+}
+
+export function getTrackedDays(): Record<string, string[]> {
+  return store.get('trackedDays') ?? {}
 }
 
 // ---- DB mapping ----
@@ -177,7 +194,10 @@ export async function pauseTimer(): Promise<void> {
   console.log('[PAUSE] baseMs set to:', newMs)
   if (flushInterval) { clearInterval(flushInterval); flushInterval = null }
   const entry = currentEntries.find(e => e.id === state.activeEntryId)
-  if (entry) await saveEntry({ ...entry, ms: newMs, updatedAt: new Date().toISOString(), lastTrackedDate: localDateStr() })
+  if (entry) {
+    recordTrackedDay(entry.id)
+    await saveEntry({ ...entry, ms: newMs, updatedAt: new Date().toISOString(), lastTrackedDate: localDateStr() })
+  }
 }
 
 export async function stopTimer(): Promise<{ id: number; ms: number } | null> {
@@ -190,6 +210,7 @@ export async function stopTimer(): Promise<{ id: number; ms: number } | null> {
     if (idx !== -1) {
       const updated: TimeEntry = { ...currentEntries[idx], ms: state.baseMs, updatedAt: new Date().toISOString(), lastTrackedDate: localDateStr() }
       console.log('[STOP] saving paused entry id:', state.activeEntryId, 'ms:', state.baseMs)
+      recordTrackedDay(updated.id)
       await saveEntry(updated)
       currentEntries[idx] = updated
     }
@@ -221,6 +242,7 @@ export async function flushActiveTime(): Promise<void> {
     updatedAt: new Date(now).toISOString(),
     lastTrackedDate: localDateStr(),
   }
+  recordTrackedDay(updated.id)
   await saveEntry(updated)
   currentEntries[idx] = updated
 

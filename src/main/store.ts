@@ -16,6 +16,8 @@ interface StoreSchema {
   timerState: TimerState | null
   deletedIds: number[]
   deletedEntryNames: { name: string; date: string }[]
+  /** entryId → local dates (YYYY-MM-DD) the timer ran on, last 14 days. Used for standup "yesterday". */
+  trackedDays: Record<string, string[]>
   jiraAccessToken: string | null
   jiraRefreshToken: string | null
   jiraExpiresAt: number | null
@@ -31,6 +33,7 @@ export const store = new Store<StoreSchema>({
     timerState: null,
     deletedIds: [],
     deletedEntryNames: [],
+    trackedDays: {},
     jiraAccessToken: null,
     jiraRefreshToken: null,
     jiraExpiresAt: null,

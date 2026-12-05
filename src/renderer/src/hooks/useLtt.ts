@@ -18,6 +18,7 @@ interface LttAPI {
   getTimerState: () => Promise<TimerState | null>
   flushTimer:    () => Promise<void>
   setTimerBase:  (entryId: number, ms: number) => Promise<void>
+  getTrackedDays: () => Promise<Record<string, string[]>>
 
   // SETTINGS
   getSettings:  () => Promise<UserSettings | null>

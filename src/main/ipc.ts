@@ -17,6 +17,7 @@ import {
   getTimerState,
   flushActiveTime,
   setTimerBase,
+  getTrackedDays,
   currentEntries,
 } from './timer'
 import type { TimeEntry, UserSettings } from '../types/index'
@@ -118,6 +119,8 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
   ipcMain.handle('timer:flush', () => flushActiveTime())
 
   ipcMain.handle('timer:setBase', (_event, entryId: number, ms: number) => setTimerBase(entryId, ms))
+
+  ipcMain.handle('timer:getTrackedDays', () => getTrackedDays())
 
   // ---- SETTINGS ----
 

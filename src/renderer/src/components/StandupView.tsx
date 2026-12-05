@@ -1,12 +1,10 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useLtt } from '../hooks/useLtt'
 import { useSettings } from '../hooks/useSettings'
 import type { TimeEntry } from '../../../types/index'
-
-function getLocalDateStr(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+import { localDateStr, previousWorkingDay } from '../../../shared/dates'
+import { standupAccomplished } from '../../../shared/entries'
+import { ErrorNote } from './ErrorNote'
 
 
 function formatEntry(e: TimeEntry): string {
@@ -161,36 +159,30 @@ function CardList({ cards, setCards, onCheckedCardsChange }: {
   )
 }
 
-export function StandupView({ entries, onBack }: { entries: TimeEntry[]; onBack: () => void }) {
+/**
+ * `entries`: all Today-tab entries (source for "I accomplished").
+ * `todayEntries`: exactly what the Today tab shows, in its order ("I will work on").
+ */
+export function StandupView({ entries, todayEntries, onBack }: { entries: TimeEntry[]; todayEntries: TimeEntry[]; onBack: () => void }) {
+  const ltt = useLtt()
+  const [trackedDays, setTrackedDays] = useState<Record<string, string[]> | null>(null)
+  useEffect(() => { ltt.getTrackedDays().then(setTrackedDays).catch(() => setTrackedDays({})) }, [ltt])
+  if (!trackedDays) return null
+  return <StandupForm entries={entries} todayEntries={todayEntries} trackedDays={trackedDays} onBack={onBack} />
+}
+
+function StandupForm({ entries, todayEntries, trackedDays, onBack }: {
+  entries: TimeEntry[]; todayEntries: TimeEntry[]; trackedDays: Record<string, string[]>; onBack: () => void
+}) {
   const ltt = useLtt()
   const { settings, updateSetting } = useSettings()
 
   const channel = settings?.slackChannel ?? ''
   const userId = settings?.slackUserId ?? ''
 
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
-  const prevDateStr = (() => {
-    const d = new Date()
-    d.setHours(0, 0, 0, 0)
-    const dayOfWeek = d.getDay()
-    if (dayOfWeek === 1) d.setDate(d.getDate() - 3) // Monday → Friday
-    else d.setDate(d.getDate() - 1)
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  })()
-
-  const previousEntries = entries.filter(e => {
-    if (e.ms < 1000) return false          // must have real tracked time
-    if (e.removedFromTimer) return false
-    // Only tasks actually tracked on the previous working day.
-    // Require lastTrackedDate — do NOT fall back to ts (creation date),
-    // which would wrongly include planned-but-untracked tasks.
-    return e.lastTrackedDate === prevDateStr
-  })
-  const todayEntries = entries.filter(e => {
-    if (e.removedFromTimer) return false
-    if (e.jiraSent) return e.ts >= todayStart.getTime()
-    return true
-  })
+  // Tracked on the previous working day (also if tracking continued today).
+  // lastTrackedDate/trackedDays only — never the creation date, which would include planned-but-untracked tasks.
+  const previousEntries = standupAccomplished(entries, previousWorkingDay(), trackedDays)
 
   const [accomplishedCards, setAccomplishedCards] = useState<string[]>(() => previousEntries.map(formatEntry))
   const [workingOnCards, setWorkingOnCards]       = useState<string[]>(() => todayEntries.map(formatEntry))
@@ -199,21 +191,24 @@ export function StandupView({ entries, onBack }: { entries: TimeEntry[]; onBack:
   const [problems, setProblems]                   = useState('')
   const [share, setShare]                         = useState('')
   const [sending, setSending]                     = useState(false)
+  const [error, setError]                         = useState<string | null>(null)
 
   const handleSend = async () => {
     if (sending) return
     setSending(true)
+    setError(null)
     const accomplished = checkedAccomplished.join('\n')
     const workingOn = checkedWorkingOn.join('\n')
     const result = await ltt.slackSendStandup({ channel, userId, accomplished, workingOn, problems, share })
-    if (result.success) {
-      await updateSetting('lastStandupDate', getLocalDateStr())
-      window.dispatchEvent(new CustomEvent('standup-sent'))
-      window.ltt?.standupSent()
-    } else {
-      console.error('[standup] send failed:', result.error)
-    }
     setSending(false)
+    if (!result.success) {
+      // Keep everything typed so the user can retry
+      setError(`Couldn't send the standup to Slack (${result.error ?? 'unknown error'}). Try again.`)
+      return
+    }
+    await updateSetting('lastStandupDate', localDateStr())
+    window.dispatchEvent(new CustomEvent('standup-sent'))
+    window.ltt?.standupSent()
     onBack()
   }
 
@@ -324,6 +319,8 @@ export function StandupView({ entries, onBack }: { entries: TimeEntry[]; onBack:
         </div>
 
       </div>
+
+      {error && <ErrorNote message={error} onDismiss={() => setError(null)} />}
 
       {/* Footer */}
       <div style={{

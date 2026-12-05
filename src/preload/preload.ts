@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('ltt', {
   getTimerState: ()                       => ipcRenderer.invoke('timer:getState'),
   flushTimer:    ()                       => ipcRenderer.invoke('timer:flush'),
   setTimerBase:  (entryId: number, ms: number) => ipcRenderer.invoke('timer:setBase', entryId, ms),
+  getTrackedDays: ()                      => ipcRenderer.invoke('timer:getTrackedDays'),
 
   // ---- SETTINGS ----
   getSettings:   ()                       => ipcRenderer.invoke('settings:get'),
