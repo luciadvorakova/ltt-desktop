@@ -8,7 +8,7 @@ Releases are built and published by GitHub Actions ([.github/workflows/release.y
 2. Bump `"version"` in `package.json`, commit (`Release 0.0.X`), push to main.
 3. Tag and push: `git tag v0.0.X && git push origin v0.0.X`. The tag **must** equal `v` + the package.json version (the workflow fails otherwise).
 4. Watch the run: `gh run watch` (≈5 min). It runs `npm ci` → `npm run build` → `npm run test:unit` → `electron-builder --mac --publish always`.
-5. Check `gh release view v0.0.X`: it is the **latest** release and has `Digismoothie-Time-Tracker-0.0.X-arm64.dmg` (+ `.blockmap`).
+5. Check `gh release view v0.0.X`: it is the **latest** release and has `Digismoothie-Time-Tracker-0.0.X-arm64.dmg` (+ `.blockmap`; electron-builder also uploads `latest-mac.yml`, which is unused and harmless).
 6. Add release notes in plain language: `gh release edit v0.0.X --notes "…"`.
 
 If a run fails after the release was created, delete the release and tag (`gh release delete v0.0.X --cleanup-tag`), fix, and tag again.
@@ -21,10 +21,11 @@ Repository secrets (Settings → Secrets and variables → Actions), inlined int
 
 To set or rotate them from `.env` without printing values:
 ```sh
-( set -a; source .env; set +a
+bash -c 'set -a; source .env; set +a
   for n in JIRA_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET LTT_PROXY_SECRET; do
-    printf '%s' "${!n}" | gh secret set "$n"; done )
+    printf "%s" "${!n}" | gh secret set "$n"; done'
 ```
+(Run it with `bash`: `${!n}` does not work in zsh.)
 
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs build + unit tests on every push to main and on PRs (no secrets needed).
 
