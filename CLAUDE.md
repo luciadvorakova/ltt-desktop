@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Project
-LTT Desktop ("Digismoothie Time Tracker") is a macOS menu-bar time tracker built with Electron + React + Vite (TypeScript). Users sign in with Google via Supabase; time entries and settings live in Supabase (`time_entries`, `user_settings`). It connects to Jira (Atlassian OAuth 3LO) to search issues and log worklogs, imports Google Calendar meetings as entries (with meeting popups), and posts a daily standup to Slack through a small proxy (`ltt-proxy.onrender.com`). Builds are published as GitHub releases and installed by hand (internal tool, not Apple-signed); the app shows a "New version available" notice (see docs/RELEASING.md).
+LTT Desktop ("Digismoothie Time Tracker") is a macOS menu-bar time tracker built with Electron + React + Vite (TypeScript). Users sign in with Google via Supabase; time entries and settings live in Supabase (`time_entries`, `user_settings`). It connects to Jira (Atlassian OAuth 3LO) to search issues and log worklogs, imports Google Calendar meetings as entries (with meeting popups), and posts a daily standup to Slack through a small proxy (`ltt-proxy.onrender.com`). Builds are published as GitHub releases by GitHub Actions on a `v<version>` tag and installed by hand (internal tool, not Apple-signed); the app shows a "New version available" notice (see docs/RELEASING.md).
 
 Docs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how it works), [docs/PRODUCT.md](docs/PRODUCT.md) (behaviour that must be preserved), [docs/RELEASING.md](docs/RELEASING.md) (how to ship).
 

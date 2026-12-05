@@ -1,0 +1,56 @@
+name: Release
+
+# Push a tag v<version> (matching package.json) to build the macOS app
+# and publish it as the latest GitHub release with the dmg attached.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check tag matches package.json version
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1
+          fi
+
+      - name: Check build secrets are set
+        env:
+          JIRA_CLIENT_SECRET: ${{ secrets.JIRA_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          LTT_PROXY_SECRET: ${{ secrets.LTT_PROXY_SECRET }}
+        run: |
+          for name in JIRA_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET LTT_PROXY_SECRET; do
+            if [ -z "${!name}" ]; then echo "Missing secret $name"; exit 1; fi
+          done
+
+      - run: npm ci
+
+      - name: Build
+        env:
+          JIRA_CLIENT_SECRET: ${{ secrets.JIRA_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          LTT_PROXY_SECRET: ${{ secrets.LTT_PROXY_SECRET }}
+        run: npm run build
+
+      - run: npm run test:unit
+
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --mac --publish always

@@ -1,54 +1,48 @@
 # Releasing
 
-## Current process (as it works today)
+Releases are built and published by GitHub Actions ([.github/workflows/release.yml](../.github/workflows/release.yml)) when a tag `v<version>` is pushed. Nobody uploads files by hand.
 
-1. **Bump the version** in `package.json` (`"version": "0.0.X"`) and commit (`Bump version to 0.0.X`). There are no local git tags; tags are created on GitHub when the release is made.
-2. **Build**: `./build.sh`
-   - Loads `.env` into the environment (`set -a; source .env`). Required: `JIRA_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LTT_PROXY_SECRET`. `vite.config.ts` inlines them into `dist-electron/index.js` at build time. If one is missing, that feature silently breaks in the built app.
-   - Runs `npm run electron:build` = `tsc && vite build && electron-builder`.
-   - electron-builder config is the `build` key in `package.json` (`electron-builder.json5` is an unused template). Output goes to **`dist/`**, next to the renderer files.
-3. **Output in `dist/`** (example for 0.0.25):
-   | File | What |
-   |---|---|
-   | `Digismoothie Time Tracker-0.0.25-arm64.dmg` | Installer for Apple Silicon (what people download). |
-   | `…-arm64.dmg.blockmap` | Block map for differential download of the dmg. |
-   | `Digismoothie Time Tracker-0.0.25-mac.zip` | **x64** (Intel) zip: what `electron-updater` downloads on macOS. |
-   | `…-mac.zip.blockmap` | Block map for the zip. |
-   | `latest-mac.yml` | Update manifest: version, file URLs (spaces → **hyphens**, e.g. `Digismoothie-Time-Tracker-0.0.25-mac.zip`), sha512, size. |
-   | `mac/`, `mac-arm64/` | Unpacked `.app` bundles (not uploaded). |
-4. **Publish**: create a GitHub release `v0.0.X` on `luciadvorakova/ltt-desktop` (public repo) and upload files manually in the browser. `.env` has no `GH_TOKEN`, so electron-builder does not publish by itself.
+## How to release
 
-### How auto-update is supposed to find a release
-- electron-builder writes `app-update.yml` (provider `github`, owner `luciadvorakova`, repo `ltt-desktop`) into the app's resources.
-- On launch (`mb.on('ready')`) the app calls `autoUpdater.checkForUpdatesAndNotify()`. It downloads `latest-mac.yml` from the **latest** GitHub release, compares the version, then downloads the zip listed there (the asset name must match the URL in the yml exactly) and verifies sha512.
-- On `update-downloaded` the app immediately calls `quitAndInstall()` (no prompt).
-- The check runs only once per app launch.
+1. `npm run build`, `npm run test:unit` and `npm test` (E2E) pass locally. E2E is not run in CI (needs a display and the test account).
+2. Bump `"version"` in `package.json`, commit (`Release 0.0.X`), push to main.
+3. Tag and push: `git tag v0.0.X && git push origin v0.0.X`. The tag **must** equal `v` + the package.json version (the workflow fails otherwise).
+4. Watch the run: `gh run watch` (≈5 min). It runs `npm ci` → `npm run build` → `npm run test:unit` → `electron-builder --mac --publish always`.
+5. Check `gh release view v0.0.X`: it is the **latest** release and has `Digismoothie-Time-Tracker-0.0.X-arm64.dmg` (+ `.blockmap`).
+6. Add release notes in plain language: `gh release edit v0.0.X --notes "…"`.
 
-### ⚠️ What actually happens today: auto-update does not work
-Checked against GitHub on 2026-12-05:
-- Every release contains only **the previous version's** dmg + blockmap (e.g. release `v0.0.25` holds `Digismoothie.Time.Tracker-0.0.24-arm64.dmg`). The build in `dist/` was probably uploaded before rebuilding.
-- No release contains `latest-mac.yml` or the zip, so `electron-updater` finds nothing to update to.
-- GitHub's browser upload turns spaces into dots (`Digismoothie.Time.Tracker-…`). `latest-mac.yml` expects hyphens, so even uploading the yml by hand would not match unless the files are renamed first.
-- The app is only **ad-hoc signed** (no Apple Developer ID, not notarized). macOS auto-update (Squirrel.Mac) refuses updates for apps without a valid signature, so updates would fail even with correct files. Gatekeeper also warns on first open.
-- The zip is x64-only, so Apple Silicon Macs would get the Intel build (runs under Rosetta).
+If a run fails after the release was created, delete the release and tag (`gh release delete v0.0.X --cleanup-tag`), fix, and tag again.
 
-So today everyone updates by downloading the dmg from GitHub by hand.
+## What the workflow needs
 
-**Decision (2026-12-05):** no Apple Developer account. It is an internal tool, so updates stay manual (download the dmg). `electron-updater` was removed. Instead the app checks `releases/latest` on GitHub and shows a "New version available → Download" notice (see `src/main/update-check.ts`). For that to work: the release tag must be `v<version>` and be the **latest** release, and the attached dmg name must contain the version (otherwise the notice links to the release page).
+Repository secrets (Settings → Secrets and variables → Actions), inlined into `dist-electron/index.js` by `vite.config.ts`. A missing one would silently break that feature, so the workflow stops if any is empty:
+`JIRA_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LTT_PROXY_SECRET`.
+`GH_TOKEN` comes from Actions (`secrets.GITHUB_TOKEN`, `contents: write`).
 
-### Checklist until automation exists
-1. `npm run build`, `npm run test:unit` and `npm test` pass.
-2. Bump version, commit, push.
-3. `./build.sh`.
-4. Check that the file names in `dist/` contain the **new** version.
-5. Create release `v<version>` and upload the new `.dmg` (+ `.blockmap`). `latest-mac.yml` and the zip are not useful without signing.
+To set or rotate them from `.env` without printing values:
+```sh
+( set -a; source .env; set +a
+  for n in JIRA_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET LTT_PROXY_SECRET; do
+    printf '%s' "${!n}" | gh secret set "$n"; done )
+```
 
-## Planned: automated releases via GitHub Actions
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs build + unit tests on every push to main and on PRs (no secrets needed).
 
-TODO (next step):
-- [ ] Workflow on tag push `v*` (macOS runner): `npm ci` → `npm run build` → `npm run test:unit` → `electron-builder --mac --publish always`, so the dmg attached to a release is always the one built from that tag (fixes the off-by-one releases). E2E needs a display and a test account: run locally before tagging, or add later.
-- [ ] GitHub secrets: `JIRA_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LTT_PROXY_SECRET` (+ `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` if E2E runs in CI); `GH_TOKEN` is provided by Actions. No Apple signing (decided).
-- [ ] Drop the x64 zip / `latest-mac.yml` targets (only useful for self-update, which is gone).
-- [ ] Release notes in the release body (what changed, in plain language).
-- [ ] Add a version-bump helper (`npm version patch` → tag → push).
-- [ ] Longer term: move OAuth client secrets out of the bundle (e.g. exchange tokens through the proxy).
+## Build config (package.json `build`)
+
+- Only an **arm64 dmg** is built, named `Digismoothie-Time-Tracker-${version}-${arch}.dmg` (no spaces, so GitHub does not rename it).
+- `publish`: GitHub `luciadvorakova/ltt-desktop`, `releaseType: release` (published, not a draft, so it becomes "latest").
+- Signing: no Apple Developer ID (decided 2026-12-05, internal tool). `mac.identity: null` + `afterPack: scripts/adhoc-sign.cjs` ad-hoc signs the app (`codesign --sign -`). Without it the signature is broken and the app will not launch on Apple Silicon. Gatekeeper still warns on first open (right-click → Open).
+- `electron-builder.json5` is an unused template; package.json wins.
+- Local build without publishing: `./build.sh` (loads `.env`, output in `dist/`).
+
+## Updates in the app
+
+There is no self-update (impossible without Apple signing; `electron-updater` was removed). `src/main/update-check.ts` reads `releases/latest` on GitHub at start and every 6 h and shows "New version available → Download" (also in Settings → App). It needs the release tag `v<version>` to be the latest release and the dmg name to contain the version, which the workflow guarantees.
+
+## History
+
+Before 0.0.26 releases were made by hand and every release contained the **previous** version's dmg (e.g. `v0.0.25` held the 0.0.24 dmg). Do not use those as a reference.
+
+## Later
+- Move OAuth client secrets out of the bundle (e.g. token exchange through the proxy).

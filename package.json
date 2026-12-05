@@ -33,18 +33,13 @@
           "arch": [
             "arm64"
           ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
         }
       ],
       "icon": "public/app-icon.png",
       "extendInfo": {
         "LSUIElement": 1
-      }
+      },
+      "identity": null
     },
     "dmg": {
       "title": "Digismoothie Time Tracker",
@@ -88,8 +83,11 @@
     "publish": {
       "provider": "github",
       "owner": "luciadvorakova",
-      "repo": "ltt-desktop"
-    }
+      "repo": "ltt-desktop",
+      "releaseType": "release"
+    },
+    "artifactName": "Digismoothie-Time-Tracker-${version}-${arch}.${ext}",
+    "afterPack": "scripts/adhoc-sign.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",
