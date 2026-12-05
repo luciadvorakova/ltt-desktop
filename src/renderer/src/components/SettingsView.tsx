@@ -41,14 +41,12 @@ export function SettingsView({
   const { settings, updateSetting } = useSettings()
   const ltt = useLtt()
   const { theme, setTheme } = useTheme()
-  const [slackChannel, setSlackChannel] = useState('')
   const [slackUserId, setSlackUserId] = useState('')
   const [jiraStatus, setJiraStatus] = useState<{ connected: boolean; email?: string; cloudId?: string }>({ connected: false })
   const [gcalEmail, setGcalEmail] = useState<string | undefined>(undefined)
 
   useEffect(() => {
     if (settings) {
-      setSlackChannel(settings.slackChannel ?? '')
       setSlackUserId(settings.slackUserId ?? '')
       if (settings.gcalEmail !== undefined) setGcalEmail(settings.gcalEmail)
     }
@@ -174,18 +172,6 @@ export function SettingsView({
 
         {/* SLACK STANDUP */}
         <div style={sectionLabelStyle}>Slack standup</div>
-
-        <div style={rowStyle}>
-          <span style={fieldLabelStyle}>Channel</span>
-          <input
-            style={inputStyle}
-            placeholder="#channel"
-            value={slackChannel}
-            onChange={e => setSlackChannel(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') updateSetting('slackChannel', slackChannel) }}
-          />
-          <button style={saveBtnStyle} onClick={() => updateSetting('slackChannel', slackChannel)}>Save</button>
-        </div>
 
         <div style={rowStyle}>
           <span style={fieldLabelStyle}>Member ID</span>

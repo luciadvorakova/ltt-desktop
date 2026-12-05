@@ -1,4 +1,5 @@
 import ReactDOM from 'react-dom/client'
+import { STANDUP_CHANNEL } from '../shared/standup'
 
 declare const window: Window & { ltt?: { notificationClose: (gcalEventId?: string, type?: string) => void; notificationStartTracking: (entryId: string, gcalEventId?: string) => void; notificationStandupDismiss: () => void; notificationOpenStandup: () => void; openExternal: (url: string) => void } }
 
@@ -48,7 +49,7 @@ function NotificationPopup() {
             Don't forget your standup
           </div>
           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginBottom: 10 }}>
-            Your team is waiting in #ag_standups
+            Your team is waiting in {STANDUP_CHANNEL}
           </div>
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', marginBottom: 8 }} />
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'rgba(255,255,255,0.25)' }}>

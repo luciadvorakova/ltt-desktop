@@ -5,6 +5,7 @@ import type { TimeEntry } from '../../../types/index'
 import { localDateStr, previousWorkingDay } from '../../../shared/dates'
 import { standupAccomplished } from '../../../shared/entries'
 import { ErrorNote } from './ErrorNote'
+import { STANDUP_CHANNEL } from '../../../shared/standup'
 
 
 function formatEntry(e: TimeEntry): string {
@@ -177,7 +178,7 @@ function StandupForm({ entries, todayEntries, trackedDays, onBack }: {
   const ltt = useLtt()
   const { settings, updateSetting } = useSettings()
 
-  const channel = settings?.slackChannel ?? ''
+  const channel = STANDUP_CHANNEL
   const userId = settings?.slackUserId ?? ''
 
   // Tracked on the previous working day (also if tracking continued today).
@@ -263,7 +264,7 @@ function StandupForm({ entries, todayEntries, trackedDays, onBack }: {
           ‹ Timer
         </span>
         <span style={{ fontSize: 9, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
-          {channel || '#standup'}
+          {channel}
         </span>
       </div>
 
@@ -331,7 +332,7 @@ function StandupForm({ entries, todayEntries, trackedDays, onBack }: {
         flexShrink: 0,
       }}>
         <span style={{ fontSize: 9, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.03em' }}>
-          {channel || '#standup'}
+          {channel}
         </span>
         <button
           onClick={handleSend}
