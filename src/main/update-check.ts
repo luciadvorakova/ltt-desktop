@@ -4,7 +4,11 @@ import { compareVersions } from '../shared/version'
 // The app is not Apple-signed (internal tool), so macOS cannot self-update it.
 // Instead we check GitHub for a newer release and let the user download the dmg.
 const LATEST_RELEASE_URL = 'https://api.github.com/repos/luciadvorakova/ltt-desktop/releases/latest'
-const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+const CHECK_EVERY_MS = 60 * 60 * 1000
+/** On window open, check again only if the last check is older than this. */
+const RECHECK_ON_SHOW_MS = 30 * 60 * 1000
+
+let lastCheckAt = 0
 
 export interface UpdateInfo {
   currentVersion: string
@@ -21,6 +25,7 @@ export function getUpdateInfo(): UpdateInfo {
 }
 
 export async function checkForUpdate(getWindow: () => BrowserWindow | undefined): Promise<UpdateInfo> {
+  lastCheckAt = Date.now()
   try {
     const res = await fetch(LATEST_RELEASE_URL, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ltt-desktop' },
@@ -47,6 +52,11 @@ export async function checkForUpdate(getWindow: () => BrowserWindow | undefined)
     console.error('[update] check error:', err)
   }
   return info
+}
+
+/** Called when the window opens: checks if the last check is older than 30 min. */
+export function checkForUpdateIfStale(getWindow: () => BrowserWindow | undefined): void {
+  if (Date.now() - lastCheckAt >= RECHECK_ON_SHOW_MS) void checkForUpdate(getWindow)
 }
 
 export function startUpdateChecks(getWindow: () => BrowserWindow | undefined): void {

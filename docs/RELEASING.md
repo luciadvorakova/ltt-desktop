@@ -39,7 +39,7 @@ bash -c 'set -a; source .env; set +a
 
 ## Updates in the app
 
-There is no self-update (impossible without Apple signing; `electron-updater` was removed). `src/main/update-check.ts` reads `releases/latest` on GitHub at start and every 6 h and shows "New version available → Download" (also in Settings → App). It needs the release tag `v<version>` to be the latest release and the dmg name to contain the version, which the workflow guarantees.
+There is no self-update (impossible without Apple signing; `electron-updater` was removed). `src/main/update-check.ts` reads `releases/latest` on GitHub at start, every hour and on window open (if the last check is older than 30 min) and shows "New version available → Download" (also in Settings → App). It needs the release tag `v<version>` to be the latest release and the dmg name to contain the version, which the workflow guarantees.
 
 ## History
 

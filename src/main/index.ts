@@ -10,7 +10,7 @@ import { syncGoogleCalendar } from './gcal'
 import { registerIpcHandlers } from './ipc'
 import { setupNotificationIpc, showStandupNotification } from './notification-window'
 import { startDayRollover } from './day-rollover'
-import { startUpdateChecks } from './update-check'
+import { checkForUpdateIfStale, startUpdateChecks } from './update-check'
 import { store } from './store'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -103,6 +103,7 @@ mb.on('ready', () => {
     ensureJiraToken().catch(() => {})
     await ensureGCalToken().catch(() => {})
     mb.window?.webContents.send('window-show')
+    checkForUpdateIfStale(() => mb.window)
     const changed = await syncGoogleCalendar()
     if (changed) mb.window?.webContents.send('reload-entries')
   })

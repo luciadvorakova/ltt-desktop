@@ -20,7 +20,7 @@ Build: `vite-plugin-electron` bundles `src/main/index.ts` → `dist-electron/ind
 | Module | Owns |
 |---|---|
 | `index.ts` | App bootstrap: `ltt://` protocol, tray icon, `menubar` window, update check, starts refresh intervals, wires auth emitters → renderer events, window `show` handler (refresh tokens, GCal sync), 5-min calendar check, starts the day rollover, global shortcuts (`⌘⇧T` toggle window, `⌘⇧I` devtools), **standup reminder** check (every 60 s). |
-| `update-check.ts` | Checks the latest GitHub release (start + every 6 h), compares with `app.getVersion()`, sends `update-available`; `app:getUpdateInfo` / `app:checkForUpdate`. Replaces `electron-updater` (unsigned app cannot self-update). |
+| `update-check.ts` | Checks the latest GitHub release (start, every hour, and on window open if the last check is older than 30 min), compares with `app.getVersion()`, sends `update-available`; `app:getUpdateInfo` / `app:checkForUpdate`. Replaces `electron-updater` (unsigned app cannot self-update). |
 | `day-rollover.ts` | **New day**: every 60 s and on wake, if the local date ≠ `lastRolloverDate`, moves Tomorrow → Today (see below). |
 | `store.ts` | `electron-store` instance (local JSON). Sets `userData/dev` for unpackaged builds **before** `new Store()`. |
 | `supabase.ts` | Supabase client (anon key, `persistSession: false`, `autoRefreshToken: false`, `ws` transport). Also an unused duplicate `ensureSession`. |

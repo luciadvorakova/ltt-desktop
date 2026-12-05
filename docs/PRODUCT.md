@@ -132,7 +132,7 @@ Checked every minute and right after the Mac wakes, so it also happens if the Ma
 
 ## Updates
 - The app cannot update itself: macOS only installs updates for apps signed with an Apple Developer certificate, and we won't buy one (internal tool). ✅ (decided)
-- Instead, the app checks GitHub for a newer version when it starts and every 6 hours. If there is one:
+- Instead, the app checks GitHub for a newer version when it starts, every hour, and when you open the window (at most every 30 minutes). If there is one:
   - a **"New version available"** notification appears (red badge on the avatar) with **Download**;
   - Settings → **App** shows the new version with **Download**. ✅ (decided)
 - Download opens the dmg of the new version in the browser (or the GitHub release page if the dmg isn't attached). You install it by hand as before.
