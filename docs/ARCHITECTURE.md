@@ -68,7 +68,7 @@ Renderer hook useEntries ──window.ltt.saveEntry──▶ preload ──invok
 - **Update**: `updateEntry` saves, then replaces the entry in state. Both the renderer and main `saveEntries` keep an existing `sortOrder` and `lastTrackedDate` when the incoming copy has none.
 - **Reorder**: drag renumbers the whole tab (1000, 2000, …) and saves the changed entries with one `entries:saveMany` request.
 - **Delete**: `entries:delete` deletes the row, records name + description in `deletedEntryNames` (local date) and the meeting id in `deletedGcalEventIds`, removes from `currentEntries`; renderer then adds the id to `deletedIds`.
-- **Remove from timer**: just sets `removedFromTimer = true` (row stays; visible in History/Weekly) and cancels that meeting's popups.
+- **Hide from Today** (formerly "Remove from timer"): just sets `removedFromTimer = true` (row stays; visible in History/Weekly) and cancels that meeting's popups.
 - Every view (`TimerView`, `HistoryView`, `WeeklyView`) calls `useEntries()` itself, so each has its own copy and reloads on mount.
 
 ## Settings data flow

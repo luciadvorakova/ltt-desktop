@@ -30,11 +30,14 @@ const dividerStyle: React.CSSProperties = { height: 1, background: 'var(--border
 
 export function SettingsView({
   onClose,
+  backLabel = 'Timer',
   notifications,
   dismissNotification,
   signOut,
 }: {
   onClose: () => void
+  /** Where ‹ goes back to (the view Settings was opened from). */
+  backLabel?: string
   notifications: Notification[]
   dismissNotification: (id: string) => void
   signOut: () => Promise<void>
@@ -79,10 +82,7 @@ export function SettingsView({
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 14px', minHeight: 34, borderBottom: '1px solid var(--border-subtle)', flexShrink: 0, cursor: 'pointer' }}
       >
         <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-          ‹ Timer
-        </span>
-        <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-          Settings
+          ‹ {backLabel}
         </span>
       </div>
 
@@ -183,9 +183,12 @@ export function SettingsView({
             placeholder="U0123456"
             value={slackUserId}
             onChange={e => setSlackUserId(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') updateSetting('slackUserId', slackUserId) }}
+            onKeyDown={e => { if (e.key === 'Enter') updateSetting('slackUserId', slackUserId.trim()) }}
           />
-          <button style={saveBtnStyle} onClick={() => updateSetting('slackUserId', slackUserId)}>Save</button>
+          <button style={saveBtnStyle} onClick={() => updateSetting('slackUserId', slackUserId.trim())}>Save</button>
+        </div>
+        <div style={{ ...rowSubStyle, padding: '0 14px 8px' }}>
+          Tags you in the standup. In Slack: click your profile picture → Profile → ⋮ → Copy member ID.
         </div>
 
         <div style={dividerStyle} />

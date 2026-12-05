@@ -408,7 +408,7 @@ test.describe.serial('LTT Desktop core flows', () => {
     expect(reloadedFirst).toBe(expectedFirst)
   })
 
-  // ── Remove from timer ────────────────────────────────────────────────────
+  // ── Hide from Today ────────────────────────────────────────────────────
 
   test('remove from timer — entry disappears from list', async () => {
     await page.waitForSelector('[draggable="true"]', { timeout: 5_000 })
@@ -416,8 +416,8 @@ test.describe.serial('LTT Desktop core flows', () => {
 
     // Open the menu on the first entry
     await page.locator('button', { hasText: '•••' }).first().click()
-    await expect(page.getByText('Remove from timer')).toBeVisible({ timeout: 3_000 })
-    await page.getByText('Remove from timer').click()
+    await expect(page.getByText('Hide from Today')).toBeVisible({ timeout: 3_000 })
+    await page.getByText('Hide from Today').click()
 
     // Entry count should decrease by 1
     await page.waitForTimeout(500)

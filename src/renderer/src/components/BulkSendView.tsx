@@ -23,6 +23,7 @@ export function BulkSendView({
   updateEntry,
   onBack,
   onTimerStopped,
+  backLabel = 'Timer',
 }: {
   entries: TimeEntry[]
   initialChecked?: number[]
@@ -30,6 +31,8 @@ export function BulkSendView({
   onBack: () => void
   /** Called after the timer was stopped because a running entry was sent. */
   onTimerStopped?: () => void
+  /** Where ‹ goes back to. */
+  backLabel?: string
 }) {
   const ltt = useLtt()
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
@@ -188,7 +191,7 @@ export function BulkSendView({
           fontSize: 9, fontWeight: 700, letterSpacing: '0.08em',
           color: 'var(--text-muted)', textTransform: 'uppercase',
         }}>
-          ‹ Timer
+          ‹ {backLabel}
         </span>
         <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--accent)' }}>
           {selectedEntries.length} selected · {formatMsShort(totalMs)}

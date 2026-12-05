@@ -38,6 +38,8 @@ function AppShell({ session, signOut }: { session: Session; signOut: () => Promi
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [standupOpen, setStandupOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
+  // Sub-screen opened inside a view (Standup, Send to Jira): shown as the header title
+  const [subview, setSubview] = useState<string | null>(null)
   const navRef = useRef<HTMLDivElement>(null)
 
   const initials = getInitials(session.access_token)
@@ -97,8 +99,12 @@ function AppShell({ session, signOut }: { session: Session; signOut: () => Promi
       {/* Top nav */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 14px', borderBottom: '1px solid var(--border-subtle)' }}>
 
-        {/* View title */}
-        {tab === 'timer' ? (
+        {/* View title: where you are (Settings / sub-screen / view) */}
+        {settingsOpen || subview ? (
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-header)' }}>
+            {settingsOpen ? 'Settings' : subview}
+          </span>
+        ) : tab === 'timer' ? (
           <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-header)' }}>
             Timer
           </span>
@@ -216,6 +222,22 @@ function AppShell({ session, signOut }: { session: Session; signOut: () => Promi
                     {tabLabel[t]}
                   </button>
                 ))}
+                <div style={{ height: 1, background: 'var(--border-subtle)', margin: '4px 0' }} />
+                <button
+                  onClick={() => { setSettingsOpen(true); setNavOpen(false) }}
+                  style={{
+                    width: '100%', display: 'flex', alignItems: 'center', gap: 9, padding: '7px 14px',
+                    background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11,
+                    fontWeight: settingsOpen ? 600 : 400,
+                    color: settingsOpen ? 'var(--text-primary)' : 'var(--text-secondary)', textAlign: 'left',
+                  }}
+                >
+                  <span style={{ fontSize: 10, lineHeight: 1 }}>⚙</span>
+                  Settings
+                  {notificationCount > 0 && (
+                    <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 700, color: '#e05252' }}>{notificationCount}</span>
+                  )}
+                </button>
               </div>
             )}
           </div>
@@ -224,12 +246,13 @@ function AppShell({ session, signOut }: { session: Session; signOut: () => Promi
 
       {/* Content */}
       <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
-        {tab === 'timer' && <TimerView key={timerResetKey} standupOpen={standupOpen} onStandupClose={() => setStandupOpen(false)} />}
-        {tab === 'history' && <HistoryView />}
+        {tab === 'timer' && <TimerView key={timerResetKey} standupOpen={standupOpen} onStandupClose={() => setStandupOpen(false)} onSubviewChange={setSubview} />}
+        {tab === 'history' && <HistoryView onSubviewChange={setSubview} />}
         {tab === 'weekly' && <WeeklyView />}
         {settingsOpen && (
           <SettingsView
             onClose={() => setSettingsOpen(false)}
+            backLabel={tabLabel[tab]}
             notifications={notifications}
             dismissNotification={dismissNotification}
             signOut={signOut}

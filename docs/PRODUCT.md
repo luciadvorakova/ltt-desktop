@@ -4,7 +4,8 @@ This describes what the app does, from the user's point of view. A refactor must
 
 ## The app in general
 - Lives in the macOS menu bar (no Dock icon). Click the icon or press **⌘⇧T** to open/close the small window.
-- Top bar: current view name on the left. On the right, your initials (opens Settings; a red number shows pending notifications) and a ☰ menu to switch between **Timer**, **History** and **Weekly**. Choosing "Timer" while already on Timer resets the view.
+- Top bar: on the left, where you are: the view (**Timer**, **History**, **Weekly**) or the open screen (**Settings**, **Standup**, **Send to Jira**). ✅ (decided 2026-12-05; the design reference shows "Timer" here) On the right, your initials (opens Settings; a red number shows pending notifications) and a ☰ menu with **Timer**, **History**, **Weekly** and **Settings** (with the notification count). Choosing "Timer" while already on Timer resets the view.
+- Sub-screens (Settings, Standup, Send to Jira) have a "‹ back" row naming the view you came from (e.g. "‹ History").
 - Dark theme by default; light theme can be chosen in Settings and is remembered across devices.
 - It is an internal Digismoothie tool.
 
@@ -44,7 +45,7 @@ Shown actions depend on the tab and the task. ✅ (reviewed 2026-12-05)
 | Edit description | always | Puts the cursor into the description (opens a collapsed group). |
 | Add to favourites / Remove from favourites | task has a Jira key | Whichever applies. |
 | Duplicate as new task | always | Copy with zero time, in the same tab, at the bottom. |
-| Remove from timer | Today tab | Hides the task; its time stays in History and Weekly. Stops its timer if running. |
+| Hide from Today | Today tab | Hides the task; its time stays in History and Weekly. Stops its timer if running. |
 | Delete task | always | Deletes it everywhere (stops its timer if running). A deleted calendar meeting is not imported again, and neither is a meeting with the same name that day. |
 
 Fixed in the review: Edit description didn't put the cursor in the field; sent tasks could be sent to Jira twice (duplicate worklog); deleting / removing / moving the running task left the timer counting; Add to favourites showed for tasks that were already favourites.
@@ -121,7 +122,7 @@ Checked every minute and right after the Mac wakes, so it also happens if the Ma
 ## Settings
 - **Notifications** (if any): Jira disconnected, Google Calendar not connected, Standup not sent, each with an action button and Dismiss.
 - **Connections**: Jira and Google Calendar, Connect/Disconnect, showing the connected email.
-- **Slack standup**: Member ID, with Save.
+- **Slack standup**: Member ID, with Save, and a hint how to find it in Slack (profile picture → Profile → ⋮ → Copy member ID). Looking it up automatically is not possible: the standup is posted through a Slack webhook, which cannot search people.
 - **Timer**: "Keep tasks until manually removed".
 - **Appearance**: Dark / Light.
 - **App**: current version; **Download** when a newer version exists, otherwise **Check for updates**.

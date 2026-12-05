@@ -142,7 +142,7 @@ function BottomSheet({ open, onClose, onDelete, onEditDesc, onAddTime, onEditTim
           {onAddToFavourites && <MenuItem icon="★" label="Add to favourites" onAction={() => { onAddToFavourites(); onClose() }} />}
           {onRemoveFromFavourites && <MenuItem icon="☆" label="Remove from favourites" onAction={() => { onRemoveFromFavourites(); onClose() }} />}
           {onDuplicate && <MenuItem icon="⧉" label="Duplicate as new task" onAction={() => { onDuplicate(); onClose() }} />}
-          {onRemoveFromTimer && <MenuItem icon="✕" label="Remove from timer" onAction={() => { onRemoveFromTimer(); onClose() }} />}
+          {onRemoveFromTimer && <MenuItem icon="✕" label="Hide from Today" onAction={() => { onRemoveFromTimer(); onClose() }} />}
         </div>
         <div style={{ padding: '4px 0', borderBottom: '1px solid var(--border-subtle)' }}>
           <MenuItem icon="✕" label="Delete task" color="rgba(220,100,100,0.88)" onAction={() => { onDelete(); onClose() }} />
@@ -291,7 +291,12 @@ type GroupedItem =
   | { type: 'single'; entry: TimeEntry }
   | { type: 'group'; jiraKey: string; entries: TimeEntry[] }
 
-export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { standupOpen?: boolean; onStandupClose?: () => void } = {}) {
+export function TimerView({ standupOpen: standupOpenProp, onStandupClose, onSubviewChange }: {
+  standupOpen?: boolean
+  onStandupClose?: () => void
+  /** Title of an open sub-screen (Standup, Send to Jira) for the main header; null when none. */
+  onSubviewChange?: (title: string | null) => void
+} = {}) {
   const ltt = useLtt()
   const { entries, patchEntry, deleteEntry, addEntry, updateEntry, updateEntries } = useEntries()
   const { timerState, liveMs, now, start, pause, stop, refresh: refreshTimer } = useTimer({ patchEntry })
@@ -301,6 +306,10 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
   const [standupOpenInternal, setStandupOpenInternal] = useState(false)
   const standupOpen = standupOpenProp === true ? true : standupOpenInternal
   const setStandupOpen = (v: boolean) => { setStandupOpenInternal(v); if (!v) onStandupClose?.() }
+  useEffect(() => {
+    onSubviewChange?.(standupOpen ? 'Standup' : bulkSendOpen ? 'Send to Jira' : null)
+  }, [standupOpen, bulkSendOpen, onSubviewChange])
+  useEffect(() => () => onSubviewChange?.(null), [onSubviewChange])
   const [addPanelOpen, setAddPanelOpen] = useState(false)
   const [addMode, setAddMode] = useState<'jira' | 'manual' | 'recent'>('jira')
   const [manualInput, setManualInput] = useState('')
@@ -1398,7 +1407,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
         onLinkToJira={menuEntry && !menuEntry.jiraKey ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
         // Not after sending: the worklog is already on the old issue
         onChangeJiraLink={menuEntry?.jiraKey && !menuEntry.jiraSent ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
-        // "Remove from timer" only makes sense on Today (Tomorrow/Later have no timer; use Delete)
+        // "Hide from Today" only makes sense on Today (Tomorrow/Later have no timer; use Delete)
         onRemoveFromTimer={menuEntry && activeSubTab === 'today' ? async () => {
           const current = await stopIfActive(menuEntry)
           await updateEntry({ ...current, removedFromTimer: true, updatedAt: new Date().toISOString() })

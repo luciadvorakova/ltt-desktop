@@ -113,7 +113,7 @@ function HistoryBottomSheet({ open, onClose, onDelete, onAddTime, onEditTime, ms
   )
 }
 
-export function HistoryView() {
+export function HistoryView({ onSubviewChange }: { onSubviewChange?: (title: string | null) => void } = {}) {
   const { entries, deleteEntry, updateEntry } = useEntries()
   const { settings } = useSettings(entries)
   const [openMenuId, setOpenMenuId] = useState<number | null>(null)
@@ -129,6 +129,9 @@ export function HistoryView() {
 
   const menuEntry = openMenuId !== null ? entries.find(e => e.id === openMenuId) ?? null : null
 
+  useEffect(() => { onSubviewChange?.(bulkDate ? 'Send to Jira' : null) }, [bulkDate, onSubviewChange])
+  useEffect(() => () => onSubviewChange?.(null), [onSubviewChange])
+
   if (bulkDate) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -137,6 +140,7 @@ export function HistoryView() {
           initialChecked={sendable.filter(e => entryWorkDate(e) === bulkDate).map(e => e.id)}
           updateEntry={updateEntry}
           onBack={() => setBulkDate(null)}
+          backLabel="History"
         />
       </div>
     )
