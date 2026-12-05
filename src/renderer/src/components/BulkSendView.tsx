@@ -1,59 +1,48 @@
 import { useState } from 'react'
 import { useLtt } from '../hooks/useLtt'
 import type { TimeEntry } from '../../../types/index'
-
-function worklogStarted(entry: { lastTrackedDate?: string; ts: number }): string {
-  if (entry.lastTrackedDate) {
-    const [y, m, d] = entry.lastTrackedDate.split('-').map(Number)
-    return new Date(y, m - 1, d, 12, 0, 0).toISOString()
-  }
-  return new Date(entry.ts).toISOString()
-}
-
-const formatMs = (ms: number): string => {
-  const h = Math.floor(ms / 3600000)
-  const m = Math.floor((ms % 3600000) / 60000)
-  const s = Math.floor((ms % 60000) / 1000)
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
-
-const formatMsShort = (ms: number): string => {
-  const totalMins = Math.floor(ms / 60000)
-  const h = Math.floor(totalMins / 60)
-  const m = totalMins % 60
-  if (h === 0) return `${m}m`
-  if (m === 0) return `${h}h`
-  return `${h}h ${m}m`
-}
+import { worklogStarted } from '../../../shared/dates'
+import { formatMs, formatMsShort } from '../../../shared/format'
+import { BULK_SEND_DAYS, bulkSendEligible } from '../../../shared/entries'
+import { ErrorNote } from './ErrorNote'
+import { jiraErrorText } from '../lib/jiraErrors'
 
 function formatDate(iso: string): string {
   const d = new Date(iso)
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`
 }
 
+/**
+ * Bulk Send to Jira. `entries` is the pool (Today-tab entries); only unsent Jira
+ * entries with time from the last BULK_SEND_DAYS days are listed.
+ * `initialChecked` preselects entries (History day button); default: today's.
+ */
 export function BulkSendView({
   entries,
+  initialChecked,
   updateEntry,
   onBack,
 }: {
   entries: TimeEntry[]
+  initialChecked?: number[]
   updateEntry: (entry: TimeEntry) => Promise<void>
   onBack: () => void
 }) {
   const ltt = useLtt()
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
 
-  const eligible = entries.filter(e => !!e.jiraKey && e.ms > 0 && !e.jiraSent)
+  const eligible = bulkSendEligible(entries)
   const todayEligible = eligible.filter(e => new Date(e.updatedAt) >= todayStart)
   const olderEligible = eligible.filter(e => new Date(e.updatedAt) < todayStart)
 
   const [checked, setChecked] = useState<Set<number>>(
-    () => new Set(todayEligible.map(e => e.id))
+    () => new Set(initialChecked ?? todayEligible.map(e => e.id))
   )
   const [descs, setDescs] = useState<Map<number, string>>(
     () => new Map(eligible.map(e => [e.id, e.jiraDesc ?? '']))
   )
   const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const selectedEntries = eligible.filter(e => checked.has(e.id))
   const totalMs = selectedEntries.reduce((sum, e) => sum + e.ms, 0)
@@ -70,17 +59,23 @@ export function BulkSendView({
   const handleSend = async () => {
     if (selectedEntries.length === 0 || sending) return
     setSending(true)
+    setError(null)
+    const failed: { entry: TimeEntry; error?: string }[] = []
     for (const entry of selectedEntries) {
       const desc = descs.get(entry.id) ?? entry.jiraDesc ?? ''
       const result = await ltt.jiraLogTime(entry.jiraKey!, entry.ms, desc, worklogStarted(entry))
       if (result.success) {
         await updateEntry({ ...entry, jiraSent: true, jiraDesc: desc, updatedAt: new Date().toISOString() })
       } else {
-        console.error('[bulk] logTime failed for', entry.jiraKey, result.error)
+        failed.push({ entry, error: result.error })
       }
     }
     setSending(false)
-    onBack()
+    if (failed.length === 0) { onBack(); return }
+    // Stay open: failed entries remain listed and selected, so the user can retry
+    setChecked(new Set(failed.map(f => f.entry.id)))
+    const keys = failed.map(f => f.entry.jiraKey).join(', ')
+    setError(`Couldn't send ${failed.length} ${failed.length === 1 ? 'entry' : 'entries'} to Jira (${keys}): ${jiraErrorText(failed[0].error)}. Try again.`)
   }
 
   const renderEntry = (entry: TimeEntry, isFirst: boolean, isOlder: boolean) => {
@@ -219,11 +214,12 @@ export function BulkSendView({
             color: 'var(--text-muted)', fontSize: 12,
             padding: '28px 16px', textAlign: 'center',
           }}>
-            No unsent entries with time
+            No unsent entries with time from the last {BULK_SEND_DAYS} days
           </div>
         )}
       </div>
 
+      {error && <ErrorNote message={error} onDismiss={() => setError(null)} />}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '7px 14px',

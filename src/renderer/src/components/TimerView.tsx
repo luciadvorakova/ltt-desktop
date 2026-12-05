@@ -5,6 +5,8 @@ import { useSettings } from '../hooks/useSettings'
 import { useLtt } from '../hooks/useLtt'
 import { BulkSendView } from './BulkSendView'
 import { StandupView } from './StandupView'
+import { ErrorNote } from './ErrorNote'
+import { jiraErrorText } from '../lib/jiraErrors'
 import { getClientColor } from '../lib/clientColors'
 import type { TimeEntry } from '../../../types/index'
 import { worklogStarted } from '../../../shared/dates'
@@ -314,6 +316,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
   const [activeSubTab, setActiveSubTab] = useState<'today' | 'tomorrow' | 'later'>('today')
   const [dragOverTab, setDragOverTab] = useState<'today' | 'tomorrow' | 'later' | null>(null)
   const dragTabTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [sendError, setSendError] = useState<string | null>(null)
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
   const toggleGroup = (jiraKey: string) => setCollapsedGroups(prev => {
     const next = new Set(prev)
@@ -1253,6 +1256,8 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
         })}
       </div>
 
+      {sendError && <ErrorNote message={sendError} onDismiss={() => setSendError(null)} />}
+
       {/* Footer */}
       {activeSubTab === 'today' && <div style={{
         display: 'flex',
@@ -1334,9 +1339,10 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
           return [{ jiraKey: menuEntry.jiraKey!, jiraSummary: menuEntry.jiraSummary, clientName: menuEntry.clientName }, ...(cur ?? [])] as NonNullable<typeof settings>['jiraFavourites']
         }, `add-entry:${menuEntry.jiraKey}`) : undefined}
         onSendToJira={menuEntry?.jiraKey && menuEntry.ms > 0 ? async () => {
+          setSendError(null)
           const result = await ltt.jiraLogTime(menuEntry.jiraKey!, menuEntry.ms, menuEntry.jiraDesc, worklogStarted(menuEntry))
           if (result.success) await updateEntry({ ...menuEntry, jiraSent: true, updatedAt: new Date().toISOString() })
-          else console.error('[jira] logTime failed:', result.error)
+          else setSendError(`Couldn't send ${menuEntry.jiraKey} to Jira: ${jiraErrorText(result.error)}.`)
         } : undefined}
         onLinkToJira={menuEntry && !menuEntry.jiraKey ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
         onChangeJiraLink={menuEntry?.jiraKey ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
