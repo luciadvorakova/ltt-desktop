@@ -7,6 +7,9 @@ import { BulkSendView } from './BulkSendView'
 import { StandupView } from './StandupView'
 import { getClientColor } from '../lib/clientColors'
 import type { TimeEntry } from '../../../types/index'
+import { worklogStarted } from '../../../shared/dates'
+import { formatMs, formatMsHHMM } from '../../../shared/format'
+import { newEntryId, reorder, sortTabEntries, todayTabEntries } from '../../../shared/entries'
 
 function MenuItem({ icon, label, color, onAction }: { icon: string; label: string; color?: string; onAction?: () => void }) {
   const [hovered, setHovered] = useState(false)
@@ -267,29 +270,6 @@ function RecentRow({ entry, selected, onToggle, clientColors }: { entry: TimeEnt
   )
 }
 
-function worklogStarted(entry: { lastTrackedDate?: string; ts: number }): string {
-  if (entry.lastTrackedDate) {
-    const [y, m, d] = entry.lastTrackedDate.split('-').map(Number)
-    return new Date(y, m - 1, d, 12, 0, 0).toISOString()
-  }
-  return new Date(entry.ts).toISOString()
-}
-
-const formatMs = (ms: number): string => {
-  const h = Math.floor(ms / 3600000)
-  const m = Math.floor((ms % 3600000) / 60000)
-  const s = Math.floor((ms % 60000) / 1000)
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
-
-
-const formatMsHHMM = (ms: number): string => {
-  const totalMinutes = Math.floor(ms / 60000)
-  const h = Math.floor(totalMinutes / 60)
-  const m = totalMinutes % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
 function formatMeetingTime(ts: number): string {
   const d = new Date(ts)
   let hours = d.getHours()
@@ -363,7 +343,6 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
       ltt.jiraGetClientName(e.jiraKey!).then(name => {
         if (name && name !== e.clientName) {
           entries.filter(x => x.jiraKey === e.jiraKey && x.clientName !== name).forEach(x => {
-            patchEntry(x.id, undefined, name)
             updateEntry({ ...x, clientName: name, updatedAt: new Date().toISOString() })
           })
         }
@@ -375,7 +354,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
     const name = manualInput.trim()
     if (!name) return
     const entry: TimeEntry = {
-      id: Math.floor(Date.now()),
+      id: newEntryId(),
       name,
       ms: 0,
       ts: Date.now(),
@@ -402,7 +381,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
 
   const addTaskToJira = async (base: TimeEntry) => {
     const newEntry: TimeEntry = {
-      id: Date.now(),
+      id: newEntryId(),
       name: base.name,
       ms: 0,
       ts: Date.now(),
@@ -446,20 +425,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
     }
   }
 
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
-  const todayEntries = entries.filter(e => {
-    if (e.removedFromTimer) return false
-    if (!(e.tab === 'today' || !e.tab)) return false
-    if (e.jiraSent) {
-      if (settings?.manualTimerCleanup) return true
-      const todayStr = `${todayStart.getFullYear()}-${String(todayStart.getMonth() + 1).padStart(2, '0')}-${String(todayStart.getDate()).padStart(2, '0')}`
-      if (e.lastTrackedDate) return e.lastTrackedDate === todayStr
-      return e.ts >= todayStart.getTime()
-    }
-    return true
-  })
-
-  console.log('[TODAY] entry ids:', todayEntries.map(e => e.id))
+  const todayEntries = todayTabEntries(entries, { manualTimerCleanup: settings?.manualTimerCleanup })
 
   const tomorrowEntries = entries.filter(e =>
     !e.removedFromTimer && !e.deletedFromBulk && e.tab === 'tomorrow'
@@ -470,46 +436,21 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
 
   const orderedEntries = useMemo(() => {
     const source = activeSubTab === 'today' ? todayEntries : activeSubTab === 'tomorrow' ? tomorrowEntries : laterEntries
-    return [...source].sort((a, b) => {
-      if (activeSubTab === 'today') {
-        if (!a.jiraSent && b.jiraSent) return -1
-        if (a.jiraSent && !b.jiraSent) return 1
-      }
-      const aOrder = a.sortOrder ?? Infinity
-      const bOrder = b.sortOrder ?? Infinity
-      if (aOrder !== bOrder) return aOrder - bOrder
-      return b.ts - a.ts
-    })
+    return sortTabEntries(source, activeSubTab)
   }, [todayEntries, tomorrowEntries, laterEntries, activeSubTab])
 
   const reorderEntries = async (fromId: number | null, toId: number) => {
-    if (fromId === null || fromId === toId) return
+    if (fromId === null) return
     const draggedEntry = entries.find(e => e.id === fromId)
     if (draggedEntry && (draggedEntry.tab ?? 'today') !== activeSubTab) return
-    const base = dragOrderedEntries ?? orderedEntries
-    const from = base.findIndex(e => e.id === fromId)
-    const to = base.findIndex(e => e.id === toId)
-    if (from === -1 || to === -1) return
-
-    const next = [...base]
-    const [moved] = next.splice(from, 1)
-    next.splice(to, 0, moved)
-    setDragOrderedEntries(next)
-
-    // Compute midpoint sortOrder for the moved entry only
-    const idx = next.indexOf(moved)
-    const above = next[idx - 1]
-    const below = next[idx + 1]
-    let newSortOrder: number
-    if (!above) {
-      newSortOrder = (below?.sortOrder ?? 0) - 1000
-    } else if (!below) {
-      newSortOrder = (above?.sortOrder ?? 0) + 1000
-    } else {
-      newSortOrder = ((above.sortOrder ?? 0) + (below.sortOrder ?? 0)) / 2
+    const result = reorder(dragOrderedEntries ?? orderedEntries, fromId, toId)
+    if (!result) return
+    setDragOrderedEntries(result.order)
+    // Renumber the whole tab so entries without a position (e.g. meetings) can't make it jump
+    for (const { id, sortOrder } of result.changed) {
+      const e = entries.find(x => x.id === id)
+      if (e) await updateEntry({ ...e, sortOrder, updatedAt: new Date().toISOString() })
     }
-
-    await updateEntry({ ...moved, sortOrder: newSortOrder, updatedAt: new Date().toISOString() })
     setDragOrderedEntries(null)
   }
 
@@ -542,7 +483,6 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
     const isActiveRunning = isActive && isRunning
     const displayMs = isActiveRunning ? liveMs : entry.ms
 
-    if (isActive) console.log('[DISPLAY] entry id:', entry.id, 'isActive:', isActive, 'isRunning:', isRunning, 'displayMs:', displayMs, 'entry.ms:', entry.ms, 'liveMs:', liveMs, 'baseMs:', timerState?.baseMs, 'elapsed:', elapsed)
 
     return (
       <div
@@ -1014,7 +954,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
                       onClick={async () => {
                         const clientName = undefined
                         const entry: TimeEntry = {
-                          id: Math.floor(Date.now()),
+                          id: newEntryId(),
                           name: issue.summary,
                           ms: 0,
                           ts: Date.now(),
@@ -1029,12 +969,12 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
                           updatedAt: new Date().toISOString(),
                           tab: activeSubTab,
                         }
-                        await addEntry(entry)
+                        const saved = await addEntry(entry)
                         setJiraQuery('')
                         setJiraResults([])
                         setAddPanelOpen(false)
                         ltt.jiraGetClientName(issue.key).then(name => {
-                          if (name) { patchEntry(entry.id, undefined, name); updateEntry({ ...entry, clientName: name, updatedAt: new Date().toISOString() }) }
+                          if (name) updateEntry({ ...saved, clientName: name, updatedAt: new Date().toISOString() })
                         })
                       }}
                       onUnfav={isFav ? () => modifyFavourites(cur => (cur ?? []).filter(f => f.jiraKey !== issue.key), `remove:${issue.key}`) : undefined}
@@ -1053,7 +993,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
                   .filter(e => { if (seenRecent.has(e.jiraKey!)) return false; seenRecent.add(e.jiraKey!); return true })
                   .slice(0, 30)
                 const makeEntry = (jiraKey: string, name: string, jiraSummary: string | undefined): TimeEntry => ({
-                  id: Math.floor(Date.now()),
+                  id: newEntryId(),
                   name,
                   ms: 0,
                   ts: Date.now(),
@@ -1082,11 +1022,10 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
                             jiraKey={fav.jiraKey}
                             name={fav.jiraSummary ?? fav.jiraKey}
                             onClick={async () => {
-                              const newEntry = makeEntry(fav.jiraKey, fav.jiraSummary ?? fav.jiraKey, fav.jiraSummary)
-                              await addEntry(newEntry)
+                              const saved = await addEntry(makeEntry(fav.jiraKey, fav.jiraSummary ?? fav.jiraKey, fav.jiraSummary))
                               setAddPanelOpen(false)
                               ltt.jiraGetClientName(fav.jiraKey).then(name => {
-                                if (name) { patchEntry(newEntry.id, undefined, name); updateEntry({ ...newEntry, clientName: name, updatedAt: new Date().toISOString() }) }
+                                if (name) updateEntry({ ...saved, clientName: name, updatedAt: new Date().toISOString() })
                               })
                             }}
                             onUnfav={() => modifyFavourites(cur => (cur ?? []).filter(f => f.jiraKey !== fav.jiraKey), `remove-fav:${fav.jiraKey}`)}
@@ -1106,11 +1045,10 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
                             jiraKey={e.jiraKey!}
                             name={e.jiraSummary ?? e.name}
                             onClick={async () => {
-                              const newEntry = makeEntry(e.jiraKey!, e.jiraSummary ?? e.name, e.jiraSummary)
-                              await addEntry(newEntry)
+                              const saved = await addEntry(makeEntry(e.jiraKey!, e.jiraSummary ?? e.name, e.jiraSummary))
                               setAddPanelOpen(false)
                               ltt.jiraGetClientName(e.jiraKey!).then(name => {
-                                if (name) { patchEntry(newEntry.id, undefined, name); updateEntry({ ...newEntry, clientName: name, updatedAt: new Date().toISOString() }) }
+                                if (name) updateEntry({ ...saved, clientName: name, updatedAt: new Date().toISOString() })
                               })
                             }}
                           />
@@ -1159,7 +1097,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
               const toAdd = recent.filter(e => selectedRecent.has(`${e.name}||${e.jiraDesc ?? ''}`))
               for (const e of toAdd) {
                 await addEntry({
-                  id: Math.floor(Date.now()),
+                  id: newEntryId(),
                   name: e.name,
                   ms: 0,
                   ts: Date.now(),
@@ -1401,7 +1339,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
         onChangeJiraLink={menuEntry?.jiraKey ? () => { setLinkJiraEntryId(menuEntry.id); setJiraQuery(''); setJiraResults([]) } : undefined}
         onRemoveFromTimer={menuEntry ? () => updateEntry({ ...menuEntry, removedFromTimer: true, updatedAt: new Date().toISOString() }) : undefined}
         onDuplicate={menuEntry ? () => addEntry({
-          id: Date.now(),
+          id: newEntryId(),
           name: menuEntry.name,
           ms: 0,
           ts: Date.now(),
@@ -1440,7 +1378,7 @@ export function TimerView({ standupOpen: standupOpenProp, onStandupClose }: { st
           await updateEntry(updated)
           closeLinkModal()
           ltt.jiraGetClientName(issue.key).then(name => {
-            if (name) { patchEntry(updated.id!, undefined, name); updateEntry({ ...updated, clientName: name, updatedAt: new Date().toISOString() }) }
+            if (name) updateEntry({ ...updated, clientName: name, updatedAt: new Date().toISOString() })
           })
         }
 

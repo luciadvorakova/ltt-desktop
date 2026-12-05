@@ -94,11 +94,13 @@ export async function saveEntry(entry: TimeEntry): Promise<void> {
   // Preserve lastTrackedDate if the incoming entry doesn't carry it
   // (renderer-initiated saves may have a stale/undefined value that would
   //  otherwise null out a date the timer already stamped)
-  if (!entry.lastTrackedDate) {
-    const existing = currentEntries.find(e => e.id === entry.id)
-    if (existing?.lastTrackedDate) {
-      entry = { ...entry, lastTrackedDate: existing.lastTrackedDate }
-    }
+  const existing = currentEntries.find(e => e.id === entry.id)
+  if (!entry.lastTrackedDate && existing?.lastTrackedDate) {
+    entry = { ...entry, lastTrackedDate: existing.lastTrackedDate }
+  }
+  // Same for the list position: an older copy without sortOrder must not reset it
+  if (entry.sortOrder === undefined && existing?.sortOrder !== undefined) {
+    entry = { ...entry, sortOrder: existing.sortOrder }
   }
 
   const row = entryToRow(entry, userId)
