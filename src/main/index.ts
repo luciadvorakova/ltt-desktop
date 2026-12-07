@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { menubar } from 'menubar'
 import { handleAuthCallback, refreshSession, startSessionRefreshInterval, authEmitter, ensureSession } from './auth'
-import { jiraAuthEmitter, startJiraRefreshInterval, ensureJiraToken } from './jira-auth'
+import { jiraAuthEmitter } from './jira-auth'
 import { gcalAuthEmitter, ensureGCalToken, startGCalRefreshInterval } from './gcal-auth'
 import { syncGoogleCalendar } from './gcal'
 import { registerIpcHandlers } from './ipc'
@@ -75,9 +75,8 @@ mb.on('ready', () => {
     refreshSession()
   }
   startSessionRefreshInterval()
-  startJiraRefreshInterval()
   startGCalRefreshInterval()
-  powerMonitor.on('resume', () => { ensureSession().catch(() => {}); ensureJiraToken().catch(() => {}); ensureGCalToken().catch(() => {}) })
+  powerMonitor.on('resume', () => { ensureSession().catch(() => {}); ensureGCalToken().catch(() => {}) })
   authEmitter.on('auth-success', (session) => {
     console.log('[AUTH] auth-success received in index.ts, win exists:', !!mb.window)
     mb.window?.webContents.send('auth-success', session)
@@ -100,7 +99,6 @@ mb.on('ready', () => {
   })
   mb.on('show', async () => {
     await ensureSession().catch(() => {})
-    ensureJiraToken().catch(() => {})
     await ensureGCalToken().catch(() => {})
     mb.window?.webContents.send('window-show')
     checkForUpdateIfStale(() => mb.window)

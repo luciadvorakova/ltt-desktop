@@ -140,12 +140,12 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
 
     const merged = { ...incoming }
 
-    // Never let an incoming write regress Jira tokens to an older expiry than what's already stored
-    if (parseExp(current.jiraTokenExpiry) > parseExp(incoming.jiraTokenExpiry)) {
-      merged.jiraAccessToken = current.jiraAccessToken
-      merged.jiraRefreshToken = current.jiraRefreshToken
-      merged.jiraTokenExpiry = current.jiraTokenExpiry
-    }
+    // Jira tokens are owned by the main process (sign-in, refresh, sign-out). Renderer copies of the
+    // settings may hold old tokens: never let them write tokens back, because using an old Atlassian
+    // refresh token revokes the whole connection.
+    merged.jiraAccessToken = current.jiraAccessToken
+    merged.jiraRefreshToken = current.jiraRefreshToken
+    merged.jiraTokenExpiry = current.jiraTokenExpiry
 
     // Same protection for Google Calendar tokens
     if (parseExp(current.gcalTokenExpiry) > parseExp(incoming.gcalTokenExpiry)) {
@@ -183,22 +183,22 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
     const row = ((data as Record<string, unknown>).settings ?? {}) as Record<string, unknown>
     const mapped: UserSettings = {
       lttTitle:          row.ltt_title           as string | undefined,
-      jiraAccessToken:   (row.jira_access_token ?? row.jiraAccessToken)   as string | undefined,
-      jiraRefreshToken:  (row.jira_refresh_token ?? row.jiraRefreshToken)  as string | undefined,
-      jiraTokenExpiry:   (row.jira_token_expiry ?? row.jiraTokenExpiry)   as string | undefined,
-      jiraCloudId:       (row.jira_cloud_id ?? row.jiraCloudId)       as string | undefined,
-      jiraSiteName:      (row.jira_site_name ?? row.jiraSiteName)      as string | undefined,
-      jiraUserName:      (row.jira_user_name ?? row.jiraUserName)      as string | undefined,
-      jiraUserEmail:     (row.jira_user_email ?? row.jiraUserEmail)     as string | undefined,
-      jiraAccountId:     (row.jira_account_id ?? row.jiraAccountId)     as string | undefined,
-      gcalEmail:         (row.gcal_email ?? row.gcalEmail)          as string | undefined,
-      gcalAccessToken:   (row.gcal_access_token ?? row.gcalAccessToken)   as string | undefined,
-      gcalRefreshToken:  (row.gcal_refresh_token ?? row.gcalRefreshToken)  as string | undefined,
-      gcalTokenExpiry:   (row.gcal_token_expiry ?? row.gcalTokenExpiry)   as string | undefined,
-      gcalLastSyncDate:  (row.gcal_last_sync_date ?? row.gcalLastSyncDate) as string | undefined,
-      slackChannel:      (row.slack_channel ?? row.slackChannel)       as string | undefined,
-      slackUserId:       (row.slack_user_id ?? row.slackUserId)       as string | undefined,
-      manualTimerCleanup: (row.manual_timer_cleanup ?? row.manualTimerCleanup) as boolean | undefined,
+      jiraAccessToken:   (row.jiraAccessToken ?? row.jira_access_token)   as string | undefined,
+      jiraRefreshToken:  (row.jiraRefreshToken ?? row.jira_refresh_token)  as string | undefined,
+      jiraTokenExpiry:   (row.jiraTokenExpiry ?? row.jira_token_expiry)   as string | undefined,
+      jiraCloudId:       (row.jiraCloudId ?? row.jira_cloud_id)       as string | undefined,
+      jiraSiteName:      (row.jiraSiteName ?? row.jira_site_name)      as string | undefined,
+      jiraUserName:      (row.jiraUserName ?? row.jira_user_name)      as string | undefined,
+      jiraUserEmail:     (row.jiraUserEmail ?? row.jira_user_email)     as string | undefined,
+      jiraAccountId:     (row.jiraAccountId ?? row.jira_account_id)     as string | undefined,
+      gcalEmail:         (row.gcalEmail ?? row.gcal_email)          as string | undefined,
+      gcalAccessToken:   (row.gcalAccessToken ?? row.gcal_access_token)   as string | undefined,
+      gcalRefreshToken:  (row.gcalRefreshToken ?? row.gcal_refresh_token)  as string | undefined,
+      gcalTokenExpiry:   (row.gcalTokenExpiry ?? row.gcal_token_expiry)   as string | undefined,
+      gcalLastSyncDate:  (row.gcalLastSyncDate ?? row.gcal_last_sync_date) as string | undefined,
+      slackChannel:      (row.slackChannel ?? row.slack_channel)       as string | undefined,
+      slackUserId:       (row.slackUserId ?? row.slack_user_id)       as string | undefined,
+      manualTimerCleanup: (row.manualTimerCleanup ?? row.manual_timer_cleanup) as boolean | undefined,
       jiraFavourites:    typeof row.jira_favourites === 'string' ? JSON.parse(row.jira_favourites) : row.jira_favourites as string[] | undefined,
       jiraRecent:        typeof row.jira_recent === 'string' ? JSON.parse(row.jira_recent) : row.jira_recent as string[] | undefined,
       clientColors:      typeof row.client_colors === 'string' ? JSON.parse(row.client_colors) : (row.client_colors as Record<string, number> | undefined),

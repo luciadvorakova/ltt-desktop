@@ -5,6 +5,10 @@ import { store } from './store'
 import { supabase } from './supabase'
 import { ensureSession } from './auth'
 import type { UserSettings } from '../types/index'
+import {
+  classifyRefresh, needsRefresh, newerTokens, parseExpiry, REFRESH_RETRY_DELAYS_MS,
+  type JiraTokens, type RefreshOutcome,
+} from '../shared/jiraTokens'
 
 function getJiraSettings(): UserSettings { return store.get('settings') ?? {} }
 function patchJiraSettings(patch: Partial<UserSettings>): void {
@@ -81,18 +85,7 @@ async function exchangeCodeForTokens(code: string): Promise<void> {
     await fetchAndStoreJiraProfile(tokens.access_token)
     console.log('[jira] connected, email:', getJiraSettings().jiraUserEmail)
 
-    await ensureSession()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user?.id) {
-      const settings = getJiraSettings()
-      await supabase.from('user_settings').upsert({
-        user_id: user.id,
-        settings: settings,
-        client_colors: settings.clientColors ? JSON.stringify(settings.clientColors) : null,
-        theme: settings.theme ?? 'dark',
-      }, { onConflict: 'user_id' })
-      console.log('[jira] settings pushed to Supabase')
-    }
+    await pushSettingsToSupabase()
 
     jiraAuthEmitter.emit('jira-auth-success')
   } catch (err) {
@@ -120,110 +113,162 @@ async function fetchAndStoreJiraProfile(accessToken: string): Promise<void> {
   }
 }
 
-export async function refreshJiraToken(): Promise<string | null> {
-  const refreshToken = getJiraSettings().jiraRefreshToken
-  if (!refreshToken) return null
+function localTokens(): JiraTokens {
+  const s = getJiraSettings()
+  return { accessToken: s.jiraAccessToken, refreshToken: s.jiraRefreshToken, expiry: s.jiraTokenExpiry }
+}
 
-  const secret = process.env.JIRA_CLIENT_SECRET
-  if (!secret) return null
+function saveTokens(t: JiraTokens): void {
+  patchJiraSettings({ jiraAccessToken: t.accessToken, jiraRefreshToken: t.refreshToken, jiraTokenExpiry: t.expiry })
+}
 
+async function currentUserId(): Promise<string | null> {
   try {
-    const res = await fetch(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        grant_type: 'refresh_token',
-        client_id: JIRA_CLIENT_ID,
-        client_secret: secret,
-        refresh_token: refreshToken,
-      }),
-    })
-    const tokens = await res.json() as { access_token: string; refresh_token: string; expires_in: number }
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      console.error('[jira] refresh token invalid, clearing Jira auth')
-      patchJiraSettings({ jiraAccessToken: undefined, jiraRefreshToken: undefined, jiraTokenExpiry: undefined })
-      jiraAuthEmitter.emit('jira-auth-expired')
-      return null
-    }
-    if (!tokens.access_token) { console.error('[jira] refresh failed, HTTP', res.status); return null }
-
-    patchJiraSettings({
-      jiraAccessToken: tokens.access_token,
-      jiraRefreshToken: tokens.refresh_token,
-      jiraTokenExpiry: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
-    })
-    console.log('[jira] token refreshed')
-    // Push refreshed tokens to Supabase so they persist across restarts
-    try {
-      await ensureSession()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user?.id) {
-        const settings = getJiraSettings()
-        await supabase.from('user_settings').upsert({
-          user_id: user.id,
-          settings: settings,
-        }, { onConflict: 'user_id' })
-        console.log('[jira] refreshed tokens pushed to Supabase')
-      }
-    } catch (err) {
-      console.error('[jira] failed to push refreshed tokens to Supabase:', err)
-    }
-    return tokens.access_token
-  } catch (err) {
-    console.error('[jira] refreshJiraToken error:', err)
+    await ensureSession()
+    const { data: { user } } = await supabase.auth.getUser()
+    return user?.id ?? null
+  } catch {
     return null
   }
 }
 
-export async function ensureJiraToken(): Promise<string | null> {
-  const s = getJiraSettings()
-  const accessToken = s.jiraAccessToken
-  if (!accessToken) return null
-  const expiry = s.jiraTokenExpiry
-  const expiresAt = expiry
-    ? (isNaN(Number(expiry)) ? new Date(expiry).getTime() : Number(expiry))
-    : null
-  const needsRefresh = expiresAt !== null && Date.now() > expiresAt - 5 * 60 * 1000
-  console.log('[JIRA] ensureJiraToken, expiry:', expiresAt ? new Date(expiresAt).toISOString() : 'none', 'now:', new Date().toISOString(), 'needs refresh:', needsRefresh)
-  if (needsRefresh) {
-    if (!_refreshLock) {
-      _refreshLock = refreshJiraToken().finally(() => { _refreshLock = null })
-    }
-    return _refreshLock
+/** Jira tokens saved in Supabase: another Mac (or an earlier run) may hold a newer set. */
+async function pullRemoteTokens(): Promise<JiraTokens | null> {
+  const userId = await currentUserId()
+  if (!userId) return null
+  try {
+    const { data, error } = await supabase.from('user_settings').select('settings').eq('user_id', userId).maybeSingle()
+    if (error || !data) return null
+    const remote = (data.settings ?? {}) as Partial<UserSettings>
+    return { accessToken: remote.jiraAccessToken, refreshToken: remote.jiraRefreshToken, expiry: remote.jiraTokenExpiry }
+  } catch {
+    return null
   }
-  return accessToken
 }
 
-export function startJiraRefreshInterval(): void {
-  setInterval(async () => {
-    const s = getJiraSettings()
-    if (!s.jiraRefreshToken || !s.jiraTokenExpiry) return
-    const expiresAt = isNaN(Number(s.jiraTokenExpiry)) ? new Date(s.jiraTokenExpiry).getTime() : Number(s.jiraTokenExpiry)
-    if (Date.now() > expiresAt - 10 * 60 * 1000) {
-      await ensureJiraToken()
+/** Saves the local settings (with fresh tokens) to Supabase so other launches/Macs use them. */
+async function pushSettingsToSupabase(): Promise<void> {
+  const userId = await currentUserId()
+  if (!userId) return
+  const settings = getJiraSettings()
+  const { error } = await supabase.from('user_settings').upsert({
+    user_id: userId,
+    settings,
+    client_colors: settings.clientColors ? JSON.stringify(settings.clientColors) : null,
+    theme: settings.theme ?? 'dark',
+  }, { onConflict: 'user_id' })
+  if (error) console.error('[jira] failed to push settings to Supabase:', error.message)
+}
+
+async function requestRefresh(refreshToken: string, secret: string): Promise<{ outcome: RefreshOutcome; tokens?: JiraTokens }> {
+  let res: Response
+  try {
+    res = await fetch(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ grant_type: 'refresh_token', client_id: JIRA_CLIENT_ID, client_secret: secret, refresh_token: refreshToken }),
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch {
+    return { outcome: 'transient' }
+  }
+  const body = await res.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; expires_in?: number }
+  const outcome = classifyRefresh(res.status, !!body.access_token)
+  if (outcome !== 'ok') {
+    console.error('[jira] token refresh', outcome, 'HTTP', res.status)
+    return { outcome }
+  }
+  return {
+    outcome,
+    tokens: {
+      accessToken: body.access_token,
+      refreshToken: body.refresh_token ?? refreshToken,
+      expiry: new Date(Date.now() + (body.expires_in ?? 3600) * 1000).toISOString(),
+    },
+  }
+}
+
+/**
+ * Gets a fresh access token. Called only when a Jira request needs one (never in the
+ * background or right after wake), because every refresh rotates the refresh token.
+ */
+async function refreshJiraToken(attempt: number): Promise<string | null> {
+  const secret = process.env.JIRA_CLIENT_SECRET
+  if (!secret) return null
+
+  // Use a newer token set from Supabase if another launch already refreshed
+  const local = localTokens()
+  let tokens = newerTokens(local, await pullRemoteTokens())
+  if (tokens !== local) saveTokens(tokens)
+  if (!tokens.refreshToken) return null
+  if (!needsRefresh(tokens, Date.now())) return tokens.accessToken ?? null
+
+  let result = await requestRefresh(tokens.refreshToken, secret)
+
+  if (result.outcome === 'rejected') {
+    // Another Mac may have rotated the token in the meantime: try its newer one before giving up
+    const remote = await pullRemoteTokens()
+    if (remote?.refreshToken && remote.refreshToken !== tokens.refreshToken && parseExpiry(remote.expiry) >= parseExpiry(tokens.expiry)) {
+      tokens = remote
+      saveTokens(remote)
+      if (!needsRefresh(remote, Date.now())) return remote.accessToken ?? null
+      result = await requestRefresh(remote.refreshToken, secret)
     }
-  }, 5 * 60 * 1000)
+  }
+
+  if (result.outcome === 'ok' && result.tokens) {
+    saveTokens(result.tokens)
+    await pushSettingsToSupabase().catch(() => {})
+    return result.tokens.accessToken ?? null
+  }
+
+  if (result.outcome === 'rejected') {
+    console.error('[jira] refresh token rejected, clearing Jira auth')
+    patchJiraSettings({ jiraAccessToken: undefined, jiraRefreshToken: undefined, jiraTokenExpiry: undefined })
+    // Clear them in Supabase too, so this or another Mac does not pick the dead tokens up again
+    await pushSettingsToSupabase().catch(() => {})
+    jiraAuthEmitter.emit('jira-auth-expired')
+    return null
+  }
+
+  // Network/server problem: keep the tokens and retry soon. The old refresh token is still
+  // accepted for ~10 minutes, so a refresh whose answer got lost (e.g. the Mac fell asleep) recovers.
+  if (attempt < REFRESH_RETRY_DELAYS_MS.length) {
+    setTimeout(() => { void runRefresh(attempt + 1) }, REFRESH_RETRY_DELAYS_MS[attempt])
+  }
+  return null
 }
 
+function runRefresh(attempt: number): Promise<string | null> {
+  if (!_refreshLock) {
+    _refreshLock = refreshJiraToken(attempt).finally(() => { _refreshLock = null })
+  }
+  return _refreshLock
+}
+
+export async function ensureJiraToken(): Promise<string | null> {
+  const tokens = localTokens()
+  if (!tokens.accessToken) return null
+  if (!needsRefresh(tokens, Date.now())) return tokens.accessToken
+  return runRefresh(0)
+}
+
+/**
+ * Connected = we hold tokens. Does not refresh (refreshing only happens when Jira is used).
+ * Without local tokens (new Mac, reinstall) it adopts the account's tokens from Supabase.
+ */
 export async function getJiraStatus(): Promise<{ connected: boolean; email?: string; cloudId?: string }> {
-  const s = getJiraSettings()
-  if (!s.jiraAccessToken) return { connected: false }
-
-  const expiry = s.jiraTokenExpiry
-  const expiresAt = expiry
-    ? (isNaN(Number(expiry)) ? new Date(expiry).getTime() : Number(expiry))
-    : null
-  const nearExpiry = expiresAt !== null && Date.now() > expiresAt - 5 * 60 * 1000
-
-  if (!nearExpiry) return { connected: true, email: s.jiraUserEmail, cloudId: s.jiraCloudId }
-
-  const token = await ensureJiraToken()
-  if (!token) return { connected: false }
-  const fresh = getJiraSettings()
-  return { connected: true, email: fresh.jiraUserEmail, cloudId: fresh.jiraCloudId }
+  let s = getJiraSettings()
+  if (!s.jiraAccessToken) {
+    const remote = await pullRemoteTokens()
+    if (!remote?.accessToken || !remote.refreshToken) return { connected: false }
+    saveTokens(remote)
+    s = getJiraSettings()
+  }
+  return { connected: true, email: s.jiraUserEmail, cloudId: s.jiraCloudId }
 }
 
-export function signOutJira(): void {
+export async function signOutJira(): Promise<void> {
   patchJiraSettings({
     jiraAccessToken: undefined,
     jiraRefreshToken: undefined,
@@ -231,6 +276,8 @@ export function signOutJira(): void {
     jiraUserEmail: undefined,
     jiraCloudId: undefined,
   })
+  // Also in Supabase, otherwise the tokens would be picked up again from there
+  await pushSettingsToSupabase().catch(() => {})
 }
 
 export async function searchJiraIssues(query: string): Promise<{ key: string; summary: string }[]> {

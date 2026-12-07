@@ -14,6 +14,7 @@ This describes what the app does, from the user's point of view. A refactor must
 - You stay logged in. The app quietly renews the login in the background (every few minutes, when the window opens, after the Mac wakes).
 - You are logged out **only** if Google/Supabase really rejects the login. No internet or a slow server never logs you out; the app simply tries again later.
 - Same for Jira and Google Calendar: they disconnect only when the service really rejects the saved access. Then a "Jira disconnected" notification appears.
+- Jira stays connected without reconnecting (fixed 2026-12-07: it used to drop about once a week). The connection is shared by your account: on a new Mac Jira is already connected, and Disconnect disconnects it everywhere.
 - **Sign out** (in Settings) logs you out of the app only. Jira and Google Calendar stay connected on this Mac. ✅ (decided: keep it this way)
 
 ## Timer and entries

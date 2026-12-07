@@ -36,7 +36,7 @@ Docs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how it works), [docs/PRODUCT
 - Dates: always local dates (getFullYear/getMonth/getDate). Never `toISOString().slice(0,10)`.
 - Dev/prod isolation: `app.setPath('userData', …/dev)` must run in store.ts BEFORE `new Store()` (ES import hoisting).
 - Supabase `user_settings`: all tokens live inside the `settings` JSONB. Never spread settings fields as columns. Upsert only `{user_id, settings, client_colors, theme}`.
-- Tokens: Atlassian refresh tokens rotate and are single-use. Never overwrite stored tokens with ones that have an older expiry (`settings:set` guards this: keep it).
+- Tokens: Atlassian refresh tokens rotate and are single-use; an old one used >10 min after rotation revokes the whole chain (user must reconnect). Jira tokens are owned by main: `settings:set` never accepts them from the renderer. Refresh only on demand (no background/wake refresh), adopt newer tokens from Supabase first, retry network failures within 10 min (`src/shared/jiraTokens.ts`). Keep all of this.
 - Log the user out (Supabase, Jira, GCal) only on a genuine token rejection (400/401/403/invalid_grant), never on network errors or timeouts.
 - `lastTrackedDate` is the source of truth for the Jira worklog date and for standup "yesterday".
 - Meetings from Google Calendar are deduplicated by gcalEventId first.
@@ -49,7 +49,9 @@ Still open:
 - `TimerView.tsx` is ~1550 lines: BottomSheet, JiraRow, RecentRow, add panel, link-to-Jira modal, grouped cards and drag-and-drop all inline; the Jira picker UI is duplicated between the add panel and the link modal.
 - `useSettings` keeps per-instance state; it is instantiated in TimerView, StandupView, SettingsView, HistoryView, useNotifications and useTheme (twice). Each copy loads and pulls from Supabase on its own, and writes in one copy don't reach the others (e.g. GCal connect doesn't clear the "not connected" badge until reload).
 - Remaining duplicated helpers (use `src/shared/`): local-date string in index.ts (standup reminder) and useNotifications; meeting time format (TimerView, notification.tsx); `MenuItem`/`EntryMenu`/`parseMin` (TimerView, HistoryView); JWT-decode for userId (App, useEntries, useSettings, TimerView, SettingsView).
-- The `user_settings` upsert is copy-pasted in 6 places (ipc.ts, jira-auth.ts ×2, gcal-auth.ts ×2, gcal.ts); the Jira refresh one omits `client_colors`/`theme`.
+- The `user_settings` upsert is copy-pasted in 5 places (ipc.ts, jira-auth.ts `pushSettingsToSupabase`, gcal-auth.ts ×2, gcal.ts).
+- GCal "Disconnect" in Settings goes through `settings:set`, whose expiry guard keeps the old GCal tokens (only the email is cleared). Should be a main-process sign-out like Jira.
+- `user_settings.settings` JSONB contains nested junk keys (`settings`, `user_id`, `created_at`, `updated_at`) from an old full-row write; harmless, not read.
 - IPC channel names are string literals repeated in ipc.ts, preload.ts and the hand-written `LttAPI` interface in useLtt.ts.
 - Mixed naming / mapping: `rowToEntry`/`entryToRow` in timer.ts, but gcal.ts builds insert/update rows itself; `entryToRow` omits `gcal_event_id`/`gcal_end_time`; `TimeEntry` has both `gcalEndTime` and `gcal_end_time`; `settings:pull` maps snake_case and camelCase variants by hand.
 - `jira-auth-expired` / `gcal-auth-expired` events are sent to the renderer but nobody listens.
