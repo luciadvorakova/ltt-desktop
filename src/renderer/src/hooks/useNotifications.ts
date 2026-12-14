@@ -95,6 +95,7 @@ export function useNotifications({
 
   const gcalConnected = !!settings?.gcalEmail
   const standupDismissed = settings?.standupDismissedDate === todayStr
+  const standupRemindersOn = settings?.standupReminders !== false
 
   const notifications = useMemo<Notification[]>(() => {
     const result: Notification[] = []
@@ -116,7 +117,7 @@ export function useNotifications({
         onAction: () => onGcalConnectRef.current(),
       })
     }
-    if (standupDue && !standupDismissed && !dismissedIds.has('standup-not-sent')) {
+    if (standupRemindersOn && standupDue && !standupDismissed && !dismissedIds.has('standup-not-sent')) {
       result.push({
         id: 'standup-not-sent',
         title: 'Standup not sent',
@@ -135,7 +136,7 @@ export function useNotifications({
       })
     }
     return result
-  }, [jiraConnected, gcalConnected, standupDue, standupDismissed, dismissedIds, updateInfo, downloadUpdate])
+  }, [jiraConnected, gcalConnected, standupRemindersOn, standupDue, standupDismissed, dismissedIds, updateInfo, downloadUpdate])
 
   return { notifications, dismissNotification: dismiss, notificationCount: notifications.length }
 }

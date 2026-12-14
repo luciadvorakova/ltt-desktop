@@ -118,7 +118,7 @@ The "Later" tab is never touched.
 ## Popups and in-app notifications
 - **Meeting popups** (`meeting-notifications.ts`): for today's meetings only, at start −10 min and −1 min. Scheduled on `entries:load`, after GCal sync, and at the day rollover for moved meetings. At fire time skipped if the entry is gone / removed from timer, or that popup was dismissed. Opening a new popup closes the previous one (one window at a time).
 - Popup actions: ✕ (`notification:close`, remembers dismissal per meeting+type), "Join meeting" (opens link), "Start tracking" on the 1-min popup (`notification:start-tracking` → main dismisses both popups for that meeting, sends `start-tracking-from-notification`, shows the window).
-- **Standup popup**: `checkStandupReminder` every 60 s; weekdays, at/after 10:30, `lastStandupDate ≠ today`, at most once per day per app run. ✕, "Send standup" (opens StandupView via `open-standup-from-notification`), or sending the standup closes it.
+- **Standup popup**: `checkStandupReminder` every 60 s; weekdays, at/after 10:30, `lastStandupDate ≠ today`, `standupReminders !== false`, at most once per day per app run. ✕, "Send standup" (opens StandupView via `open-standup-from-notification`), or sending the standup closes it.
 - **In-app badge** (`useNotifications`, red count on the avatar): "Jira disconnected", "Google Calendar not connected", "Standup not sent" (same 10:30 weekday rule), "New version available" (Download). Shown in Settings with Connect/Open and Dismiss. Standup dismissal persists for the day (`standupDismissedDate`); the others until the app restarts.
 
 ## External services

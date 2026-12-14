@@ -191,6 +191,21 @@ export function SettingsView({
           Tags you in the standup. In Slack: click your profile picture → Profile → ⋮ → Copy member ID.
         </div>
 
+        <div style={rowStyle}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 2 }}>
+              Standup reminder
+            </div>
+            <div style={{ fontSize: 9, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+              Remind me after 10:30 on weekdays if the standup hasn't been sent.
+            </div>
+          </div>
+          <Toggle
+            on={settings?.standupReminders !== false}
+            onToggle={() => updateSetting('standupReminders', settings?.standupReminders === false)}
+          />
+        </div>
+
         <div style={dividerStyle} />
 
         {/* TIMER */}

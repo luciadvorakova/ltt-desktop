@@ -3,6 +3,8 @@ import type { UserSettings, TimeEntry } from '../../../types/index'
 import { useLtt } from './useLtt'
 import { assignClientColors } from '../lib/clientColors'
 
+const SETTING_CHANGED_EVENT = 'ltt-setting-changed'
+
 interface UseSettingsResult {
   settings: UserSettings | null
   loading: boolean
@@ -58,13 +60,30 @@ export function useSettings(entries?: TimeEntry[]): UseSettingsResult {
 
   const updateSetting = useCallback(
     async <K extends keyof UserSettings>(key: K, value: UserSettings[K]) => {
-      const next = { ...(settingsRef.current ?? {}), [key]: value } as UserSettings
+      // Start from the stored settings, not this copy: other useSettings copies may have written since,
+      // and settings:set replaces the whole object.
+      const latest = (await ltt.getSettings()) ?? settingsRef.current ?? {}
+      const next = { ...latest, [key]: value } as UserSettings
       settingsRef.current = next
-      setSettings(prev => ({ ...(prev ?? {}), [key]: value } as UserSettings))
+      setSettings(next)
       await ltt.setSettings(next)
+      window.dispatchEvent(new CustomEvent(SETTING_CHANGED_EVENT, { detail: { key, value } }))
     },
     [ltt],
   )
+
+  // Keep the other useSettings copies in step with single-setting changes.
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      const { key, value } = (e as CustomEvent<{ key: keyof UserSettings; value: unknown }>).detail
+      if (!settingsRef.current || settingsRef.current[key] === value) return
+      const next = { ...settingsRef.current, [key]: value } as UserSettings
+      settingsRef.current = next
+      setSettings(next)
+    }
+    window.addEventListener(SETTING_CHANGED_EVENT, onChanged)
+    return () => window.removeEventListener(SETTING_CHANGED_EVENT, onChanged)
+  }, [])
 
   const pushSettings = useCallback(
     async (userId: string) => {

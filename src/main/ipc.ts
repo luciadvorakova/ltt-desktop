@@ -199,6 +199,7 @@ export function registerIpcHandlers(getWindow?: () => BrowserWindow | undefined)
       slackChannel:      (row.slackChannel ?? row.slack_channel)       as string | undefined,
       slackUserId:       (row.slackUserId ?? row.slack_user_id)       as string | undefined,
       manualTimerCleanup: (row.manualTimerCleanup ?? row.manual_timer_cleanup) as boolean | undefined,
+      standupReminders:  row.standupReminders as boolean | undefined,
       jiraFavourites:    typeof row.jira_favourites === 'string' ? JSON.parse(row.jira_favourites) : row.jira_favourites as string[] | undefined,
       jiraRecent:        typeof row.jira_recent === 'string' ? JSON.parse(row.jira_recent) : row.jira_recent as string[] | undefined,
       clientColors:      typeof row.client_colors === 'string' ? JSON.parse(row.client_colors) : (row.client_colors as Record<string, number> | undefined),

@@ -91,6 +91,7 @@ Fixed in the review: Edit description didn't put the cursor in the field; sent t
 - **Reminder**: on weekdays from **10:30**, if the standup wasn't sent today:
   - a popup in the top-right corner ("Don't forget your standup", ✕ or "↑ Send standup"), at most once a day per app run;
   - a "Standup not sent" notification (red badge on the avatar). Dismissing it hides it for the rest of the day.
+  - Both can be switched off in Settings → Slack standup → **Standup reminder** (on by default). ✅ (decided 2026-12-14)
 
 ## Google Calendar meetings
 - Connect in Settings → Connections. The app only reads your calendar.

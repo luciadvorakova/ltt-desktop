@@ -43,6 +43,8 @@ export interface UserSettings {
   slackChannel?: string
   slackUserId?: string
   manualTimerCleanup?: boolean
+  /** Standup reminder after 10:30 on weekdays (popup + in-app notice). Off only when false. */
+  standupReminders?: boolean
   jiraFavourites?: { jiraKey: string; jiraSummary?: string; clientName?: string }[]
   jiraRecent?: { jiraKey: string; jiraSummary?: string; clientName?: string }[]
   lastStandupDate?: string

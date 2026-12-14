@@ -137,6 +137,7 @@ mb.on('ready', () => {
     if (day === 0 || day === 6) return
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     const settings = store.get('settings')
+    if (settings?.standupReminders === false) return
     if (settings?.lastStandupDate === today) return
     if (standupReminderShownDate === today) return
     const h = now.getHours(); const m = now.getMinutes()
